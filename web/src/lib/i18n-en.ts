@@ -5,6 +5,12 @@
  * 富文本片段（嵌套链接/代码块的说明框）不走字典，在组件里按语言分支渲染。
  */
 export const EN_DICT: Record<string, string> = {
+  "允许向 +86 发送短信": "Allow SMS to +86 destinations",
+  "保存后立即生效，重启后保留": "Applies immediately after saving and persists across restarts",
+  "默认关闭。开启后允许通过 WiFi Calling 或蜂窝网络向 +86 号码提交短信；关闭后恢复拦截。适用于网页、Telegram 和自动任务，实际送达取决于运营商。": "Off by default. Enable to submit SMS to +86 numbers over WiFi Calling or cellular; disable to block them again. Applies to the web UI, Telegram, and automatic tasks. Delivery depends on your carrier.",
+  "已允许向 +86 发送短信": "SMS to +86 destinations is now allowed",
+  "已恢复拦截向 +86 发送短信": "SMS to +86 destinations is blocked again",
+  "短信目的地设置保存失败": "Failed to save SMS destination settings",
   "短信解析失败": "SMS decoding failed",
   "短信正文为空": "SMS body is empty",
   "E911地址设置": "Set E911 address",

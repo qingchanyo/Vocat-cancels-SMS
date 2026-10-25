@@ -24,32 +24,64 @@ type imsSMSController interface {
 	SendSMS(context.Context, string, vowifi.SMSSubmitRequest) (vowifi.SMSSubmitResult, error)
 }
 
+const allowChinaSMSSettingKey = "sms.allow_china_destinations"
+
+// Read on demand so toggling the setting takes effect without a restart.
+// Missing, invalid, or unreadable settings preserve the upstream restriction.
+func (s *Server) allowChinaSMS(ctx context.Context) bool {
+	if s.store == nil {
+		return false
+	}
+	setting, err := s.store.AppSetting(ctx, allowChinaSMSSettingKey)
+	if err != nil {
+		return false
+	}
+	var document struct {
+		Enabled bool `json:"enabled"`
+	}
+	return json.Unmarshal(setting.Value, &document) == nil && document.Enabled
+}
+
+func (s *Server) writeSMSSettings(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{
+		"auto_clear_modem_storage": developer.AutoClearModemStorage(r.Context(), s.store),
+		"allow_china_destinations": s.allowChinaSMS(r.Context()),
+	}})
+}
+
 func (s *Server) handleSMSSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{
-			"auto_clear_modem_storage": developer.AutoClearModemStorage(r.Context(), s.store),
-		}})
+		s.writeSMSSettings(w, r)
 	case http.MethodPut:
 		var request struct {
-			AutoClearModemStorage *bool `json:"auto_clear_modem_storage"`
+			AutoClearModemStorage  *bool `json:"auto_clear_modem_storage"`
+			AllowChinaDestinations *bool `json:"allow_china_destinations"`
 		}
 		if err := s.decodeJSON(w, r, &request); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 			return
 		}
-		if request.AutoClearModemStorage == nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "auto_clear_modem_storage is required")
+		if request.AutoClearModemStorage == nil && request.AllowChinaDestinations == nil {
+			writeError(w, http.StatusBadRequest, "invalid_request", "at least one SMS setting is required")
 			return
 		}
-		if err := developer.SetAutoClearModemStorage(r.Context(), s.store, *request.AutoClearModemStorage); err != nil {
-			s.writeStoreError(w, err)
-			return
+		if request.AutoClearModemStorage != nil {
+			if err := developer.SetAutoClearModemStorage(r.Context(), s.store, *request.AutoClearModemStorage); err != nil {
+				s.writeStoreError(w, err)
+				return
+			}
+			s.recordAudit(r.Context(), "admin", "settings.sms.auto_clear_modem_storage", "settings", "sms", "success", "modem SMS auto-clear updated")
 		}
-		s.recordAudit(r.Context(), "admin", "settings.sms.auto_clear_modem_storage", "settings", "sms", "success", "modem SMS auto-clear updated")
-		writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{
-			"auto_clear_modem_storage": developer.AutoClearModemStorage(r.Context(), s.store),
-		}})
+		if request.AllowChinaDestinations != nil {
+			value, _ := json.Marshal(map[string]bool{"enabled": *request.AllowChinaDestinations})
+			if err := s.store.UpsertAppSetting(r.Context(), store.AppSetting{Key: allowChinaSMSSettingKey, Value: value}); err != nil {
+				s.writeStoreError(w, err)
+				return
+			}
+			s.recordAudit(r.Context(), "admin", "settings.sms.allow_china_destinations", "settings", "sms", "success", fmt.Sprintf("allow +86 SMS destinations: %t", *request.AllowChinaDestinations))
+		}
+		s.writeSMSSettings(w, r)
 	default:
 		w.Header().Set("Allow", "GET, PUT")
 		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
@@ -243,6 +275,14 @@ func blockedSMSDestination(phone string) (bool, string) {
 	return false, ""
 }
 
+func (s *Server) blockedSMSDestination(ctx context.Context, phone string) (bool, string) {
+	blocked, reason := blockedSMSDestination(phone)
+	if blocked && s.allowChinaSMS(ctx) {
+		return false, ""
+	}
+	return blocked, reason
+}
+
 func (s *Server) handleSMSSend(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
@@ -265,7 +305,7 @@ func (s *Server) handleSMSSend(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "device_required", "a sending device is required")
 		return
 	}
-	if blocked, reason := blockedSMSDestination(request.Phone); blocked {
+	if blocked, reason := s.blockedSMSDestination(r.Context(), request.Phone); blocked {
 		writeError(w, http.StatusBadRequest, "blocked_destination", reason)
 		return
 	}

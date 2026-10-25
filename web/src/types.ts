@@ -137,6 +137,7 @@ export interface SMSStorageUsage {
 
 export interface SMSSettings {
   autoClearModemStorage: boolean;
+  allowChinaDestinations: boolean;
 }
 
 export interface DeviceListItem {
