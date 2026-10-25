@@ -1,3 +1,7 @@
+> **+86 短信开关定制版：** [下载可安装版本](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) · [全新安装与升级说明](docs/INSTALL_PLUS86.md)
+>
+> 请下载 Releases → Assets 中的 `linux-all.tar.gz` 安装包。下面保留的上游说明包含原版安装地址；安装此定制版请使用上面的专用说明。
+
 <p align="center">
   <img src="web/public/favicon.svg" width="96" alt="Vocat">
 </p>

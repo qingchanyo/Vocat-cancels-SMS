@@ -124,6 +124,16 @@ done
 
 # --- Resolve target version --------------------------------------------------
 resolve_target_version() {
+    if [ -n "${VOCAT_LOCAL_DIR:-}" ]; then
+        local bundled_version
+        [ -f "${VOCAT_LOCAL_DIR}/VERSION" ] || die "安装包缺少 VERSION。" "Bundle is missing VERSION."
+        bundled_version=$(tr -d '\r\n' < "${VOCAT_LOCAL_DIR}/VERSION")
+        bundled_version="${bundled_version#v}"
+        [[ "$bundled_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || die "安装包版本无效。" "Invalid bundle version."
+        [ -z "$TARGET_VERSION" ] || [ "${TARGET_VERSION#v}" = "$bundled_version" ] || die "指定版本与安装包不一致。" "Requested version differs from the bundle."
+        TARGET_VERSION="$bundled_version"
+        return
+    fi
     if [ -n "$TARGET_VERSION" ]; then
         TARGET_VERSION="${TARGET_VERSION#v}"
         return
@@ -339,6 +349,13 @@ detect_arch() {
         armv7l|armv7*) ARCH="armv7" ;;
         *) die "不支持的架构: $(uname -m)" "Unsupported architecture: $(uname -m)" ;;
     esac
+    # A 64-bit kernel may host a 32-bit userspace, especially on modem sticks.
+    if [ "$(getconf LONG_BIT 2>/dev/null || true)" = "32" ]; then
+        case "$ARCH" in
+            amd64) ARCH="386"; ARCH_FALLBACK="" ;;
+            aarch64|arm64) ARCH="armv7"; ARCH_FALLBACK="" ;;
+        esac
+    fi
 }
 
 # --- Download + verify -------------------------------------------------------
@@ -360,12 +377,21 @@ download_and_verify() {
     trap 'rm -rf "$VOCAT_TMP"' EXIT
     local base="https://github.com/${REPO}/releases/download/v${TARGET_VERSION}"
     local asset="vocat-linux-${ARCH}"
-    if [ -n "$ARCH_FALLBACK" ] && ! curl -fsIL -o /dev/null "${base}/${asset}"; then
-        asset="vocat-linux-${ARCH_FALLBACK}"
+    if [ -n "${VOCAT_LOCAL_DIR:-}" ]; then
+        if [ ! -f "${VOCAT_LOCAL_DIR}/${asset}" ] && [ -n "$ARCH_FALLBACK" ]; then
+            asset="vocat-linux-${ARCH_FALLBACK}"
+        fi
+        msg "使用安装包中的 $asset ..." "Using bundled $asset ..."
+        cp "${VOCAT_LOCAL_DIR}/${asset}" "${VOCAT_TMP}/vocat" || die "安装包缺少当前架构的程序。" "Bundle is missing the binary for this architecture."
+        cp "${VOCAT_LOCAL_DIR}/SHA256SUMS" "${VOCAT_TMP}/SHA256SUMS" || die "安装包缺少校验文件。" "Bundle is missing SHA256SUMS."
+    else
+        if [ -n "$ARCH_FALLBACK" ] && ! curl -fsIL -o /dev/null "${base}/${asset}"; then
+            asset="vocat-linux-${ARCH_FALLBACK}"
+        fi
+        msg "下载 $asset ..." "Downloading $asset ..."
+        curl "${CURL_DL_OPTS[@]}" -o "${VOCAT_TMP}/vocat" "${base}/${asset}" || die "下载二进制失败。" "Failed to download the binary."
+        curl -fsSL -o "${VOCAT_TMP}/SHA256SUMS" "${base}/SHA256SUMS" || die "下载 SHA256SUMS 失败。" "Failed to download SHA256SUMS."
     fi
-    msg "下载 $asset ..." "Downloading $asset ..."
-    curl "${CURL_DL_OPTS[@]}" -o "${VOCAT_TMP}/vocat" "${base}/${asset}" || die "下载二进制失败。" "Failed to download the binary."
-    curl -fsSL -o "${VOCAT_TMP}/SHA256SUMS" "${base}/SHA256SUMS" || die "下载 SHA256SUMS 失败。" "Failed to download SHA256SUMS."
 
     local expected actual
     # Match a line whose filename field equals the asset (with optional binary-mode * prefix).
@@ -433,6 +459,13 @@ setup_env() {
         grep -Ev '^VOCAT_ADMIN_(USERNAME|PASSWORD|PASSWORD_B64)=' "$ENV_FILE" > "$temporary" || true
     else
         : > "$temporary"
+    fi
+    if [ -n "${VOCAT_LOCAL_DIR:-}" ]; then
+        # Keep the web updater pointed at the private fork without storing a token.
+        local filtered="${temporary}.filtered"
+        grep -v '^VOCAT_REPO=' "$temporary" > "$filtered" || true
+        mv -f "$filtered" "$temporary"
+        printf 'VOCAT_REPO=%s\n' "$REPO" >> "$temporary"
     fi
     mv -f "$temporary" "$ENV_FILE"
     chmod 0600 "$ENV_FILE"
