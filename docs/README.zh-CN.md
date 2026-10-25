@@ -1,3 +1,5 @@
+> **+86 短信开关定制版：** [下载安装包](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) · [独立安装教程](INSTALL_PLUS86.md)。以下安装和更新说明已适配本私有仓库。
+
 <p align="center">
   <img src="../web/public/favicon.svg" width="96" alt="Vocat">
 </p>
@@ -63,147 +65,152 @@ Vocat 面向基于高通芯片、并暴露兼容 AT、QMI、串口与 USB 网络
 
 ## 安装
 
-### Linux 一键安装
+本仓库是基于 VoCat v0.3.31 的 **+86 短信开关定制版**。下面沿用原作者的“脚本安装 / 手动二进制安装”格式，下载源均为本仓库。
 
-已是 root（包括默认没有 `sudo` 的 OpenWrt/Kwrt）：
+**私有仓库下载准备：**先在浏览器登录有权限的 GitHub 账号，再打开 [Releases](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest)。展开 **Assets** 下载文件并传到 Linux 设备。匿名 `curl` / `wget` 无法下载私有资产；本教程使用登录下载后的本地文件，不需要在设备上填写 GitHub Token。`Source code` 是源码，不是安装包。
+
+### Linux 脚本安装
+
+下载 `vocat-v0.3.31-plus86.1-linux-all.tar.gz`。安装包包含所有受支持架构的程序、网页和安装脚本，不需要编译。
+
+在压缩包所在目录解压：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh | bash
+tar -xzf vocat-v0.3.31-plus86.1-linux-all.tar.gz
+cd vocat-install
+```
+
+已是 root（包括通常没有 `sudo` 的 OpenWrt/Kwrt）：
+
+```bash
+bash install.sh
 ```
 
 普通 Linux 用户且系统装有 sudo：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh | sudo bash
+sudo bash install.sh
 ```
 
-只检查 VoWiFi/XFRM 环境，不安装 VoCat：
+检查 VoWiFi/XFRM 环境，不安装 VoCat 程序（仍可能安装系统依赖、启动 PC/SC 服务）：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh | bash -s -- --check-env
+bash install.sh --check-env
 ```
 
-安装指定版本：
+安装指定版本：先下载该版本的安装包并解压，再执行与包内版本一致的版本号：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh -o install.sh
-sudo bash install.sh 0.0.2
+bash install.sh 0.3.31-plus86.1
 ```
 
-VoWiFi IMS 必须使用 Linux XFRM/IPsec。OpenWrt/Kwrt 上安装脚本会从当前固件自己的软件源尝试安装严格匹配的 `ip-full`、`kmod-ipsec`、`kmod-ipsec4/6`、`kmod-crypto-authenc`、AES-CBC 和 SHA1 组件。若软件源没有与当前内核匹配的模块，必须更换包含这些组件的固件，禁止强装其他内核版本的 kmod。
+指定版本不会把当前安装包转换为其他版本。后续版本的文件名、版本号以相应 Release 为准。
 
-如果内核无法提供 XFRM/IPsec，而你只需要蜂窝短信或数据等非 VoWiFi 功能，可使用 `--skip-vowifi-check` 安装：
+VoWiFi IMS 需要 Linux XFRM/IPsec。OpenWrt/Kwrt 上脚本会尝试从当前固件的软件源安装匹配的内核组件；缺少匹配组件时，应使用包含所需组件的固件。若只使用蜂窝短信、数据等非 VoWiFi 功能，可跳过该检查：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh -o install.sh
-sudo bash install.sh --skip-vowifi-check
+bash install.sh --skip-vowifi-check
 ```
+
+以上检查和指定版本命令均以 root 为例；普通用户在 `bash` 前加 `sudo`。
+Linux 设备需要 Bash、tar、sha256sum；系统依赖安装可能需要联网。这不是 Android APK 或 Windows 安装程序。
 
 安装程序会：
 
-- 检测 `amd64`、`386`、`arm64`、`aarch64` 或 `armv7` 架构；
-- 下载对应的 GitHub Release 二进制；
-- 对照 `SHA256SUMS` 进行校验；
-- 将 Vocat 安装到 `/opt/vocat`；
-- 创建具有 Vocat 所需硬件与网络访问权限的强化版 systemd 服务；
-- 将运行时配置存放在 `/etc/vocat/env`；
-- 首次安装时生成随机初始管理员密码。
+- 检测 `amd64`、`386`、`arm64/aarch64` 或 `armv7`，选择本地对应程序；
+- 对照 `SHA256SUMS` 校验文件，并检查程序能否运行；
+- 检查/安装 QMI、PC/SC 与 VoWiFi 所需的系统依赖；
+- 将程序安装到 `/opt/vocat/bin/vocat`，数据保存到 `/opt/vocat/data/vocat.db`；
+- 设置 systemd 或 OpenWrt/procd 服务、开机启动及 `/usr/local/bin/vocat` 命令；
+- 将运行配置保存到 `/etc/vocat/env`，更新源设为本仓库；
+- 首次安装时初始化 `admin`，在终端显示一次随机初始密码；已有账号不会重置。
 
 安装完成后打开：
 
 ```text
-http://<server-address>:7575
+http://<设备IP>:7575
 ```
+
+使用 `admin` 和终端显示的初始密码登录，在设备页面配置模组及 WiFi Calling，然后到 **设置 → 允许向 +86 发送短信** 打开开关。开关默认关闭，保存后生效，之后可随时关闭。
 
 ### 手动二进制安装
 
-从 GitHub Releases 下载对应的二进制与 `SHA256SUMS`：
+只下载所需架构的程序和同一个 Release 中的 `SHA256SUMS`：
 
 | 平台 | 发布文件 |
 | --- | --- |
 | Linux x86-64 | `vocat-linux-amd64` |
 | Linux x86 32 位 | `vocat-linux-386` |
-| Linux ARM64 | `vocat-linux-arm64` |
-| Linux AArch64 | `vocat-linux-aarch64` |
+| Linux ARM64 / AArch64 | `vocat-linux-arm64` |
 | Linux ARMv7 | `vocat-linux-armv7` |
 
-校验并安装：
+本 Release 的 AArch64 与 ARM64 共用 `vocat-linux-arm64`，没有单独的 `vocat-linux-aarch64` 文件。可用 `uname -m` 查看内核架构，用 `getconf LONG_BIT` 查看用户空间位数；64 位内核上的 32 位用户空间由脚本选择相应的 32 位程序。保留下载文件的原始名称。
+
+#### 单架构程序 + 安装脚本（包含开机启动）
+
+再下载同版本的 [scripts/install.sh](https://github.com/qingchanyo/Vocat-cancels-SMS/blob/v0.3.31-plus86.1/scripts/install.sh)：在 GitHub 文件页面点击 **Download raw file**，保存为 `install.sh`。不要保存网页 HTML，也不要使用通用压缩包里的同名包装脚本。
+
+把 `install.sh`、`SHA256SUMS` 和一个对应架构的 `vocat-linux-*` 文件放到同一个目录，在该目录执行：
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-sudo install -d -m 0755 /opt/vocat/bin /opt/vocat/data
-sudo install -m 0755 vocat-linux-amd64 /opt/vocat/bin/vocat
-read -rsp "Admin password: " VOCAT_BOOTSTRAP_PASSWORD; echo
-printf '%s\n' "$VOCAT_BOOTSTRAP_PASSWORD" | sudo /opt/vocat/bin/vocat bootstrap-admin
-unset VOCAT_BOOTSTRAP_PASSWORD
-sudo env \
-  VOCAT_DATABASE_PATH=/opt/vocat/data/vocat.db \
-  /opt/vocat/bin/vocat serve
+printf '%s\n' 'v0.3.31-plus86.1' > VERSION
 ```
 
-该手动命令会在前台运行 Vocat。请使用 `vocat serve` 以直接启动服务器；在 TTY 下以 root 运行无参数的 `vocat` 会进入交互式管理菜单。如需托管的 systemd 服务与自动重启，请使用一键安装脚本。
+root 用户：
+
+```bash
+VOCAT_LOCAL_DIR="$PWD" \
+VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
+bash install.sh
+```
+
+普通用户：
+
+```bash
+sudo env VOCAT_LOCAL_DIR="$PWD" \
+VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
+bash install.sh
+```
+
+该方式与通用安装包使用同一个底层安装流程：校验程序、初始化账号、安装服务并启动。只需一个架构的文件；`SHA256SUMS` 里列出的其他架构无需下载。此处生成的 `VERSION` 必须与下载的 Release 相同。
+
+#### 只运行二进制（前台运行，不设置开机启动）
+
+与原作者的手动方式相同，以下示例用于全新安装，要求系统依赖已就绪。已有服务请使用上面的脚本升级，不要同时启动第二个进程。
+
+以 root 在 Bash 中执行以下代码；普通用户先用 `sudo -i` 切换为 root，再进入下载文件所在目录。示例为 ARM64，其他架构修改 `VOCAT_ASSET`：
+
+```bash
+(
+  set -e
+  VOCAT_ASSET=vocat-linux-arm64
+  awk -v asset="$VOCAT_ASSET" '$2 == asset || $2 == ("*" asset)' SHA256SUMS > selected.sha256
+  test -s selected.sha256
+  sha256sum -c selected.sha256
+  chmod 0755 "$VOCAT_ASSET"
+  "./$VOCAT_ASSET" version
+  install -d -m 0755 /opt/vocat/bin /opt/vocat/data
+  install -m 0755 "$VOCAT_ASSET" /opt/vocat/bin/vocat
+  cd /opt/vocat
+  read -rsp "设置 admin 密码: " VOCAT_BOOTSTRAP_PASSWORD
+  printf '\n'
+  printf '%s\n' "$VOCAT_BOOTSTRAP_PASSWORD" | /opt/vocat/bin/vocat bootstrap-admin
+  unset VOCAT_BOOTSTRAP_PASSWORD
+  env VOCAT_DATABASE_PATH=/opt/vocat/data/vocat.db \
+    VOCAT_REPO=qingchanyo/Vocat-cancels-SMS \
+    /opt/vocat/bin/vocat serve
+)
+```
+
+此方式的密码是你输入的密码。程序在当前终端前台运行，`Ctrl+C` 会停止，SSH 断开也可能停止；没有开机启动和自动重启。请用 `vocat serve` 启动服务：root 在交互终端直接运行无参数的 `vocat` 会进入管理菜单。
 
 ### Docker
 
-如果 Linux 主机需要发现每一个接入的受支持 Quectel 模组，并持续感知 USB 热插拔事件，请以硬件访问模式运行 Vocat：
+本教程对应的定制版 Release 提供 Linux 二进制和安装包，请使用上面的方式部署。上游 `ghcr.io/mengmengcode/vocat` 镜像属于原版，不包含本仓库新增的 +86 开关；不要将它作为此定制版的安装或更新来源。
 
-```bash
-docker pull ghcr.io/mengmengcode/vocat:latest
+### USB SIM 读卡器与 QMI 工具
 
-read -rsp "Admin password: " VOCAT_BOOTSTRAP_PASSWORD; echo
-printf '%s\n' "$VOCAT_BOOTSTRAP_PASSWORD" | docker run --rm -i \
-  --user 0:0 \
-  -v vocat-data:/opt/vocat/data \
-  --entrypoint /opt/vocat/bin/vocat \
-  ghcr.io/mengmengcode/vocat:latest bootstrap-admin
-unset VOCAT_BOOTSTRAP_PASSWORD
-
-docker run -d \
-  --name vocat \
-  --restart unless-stopped \
-  --network host \
-  --privileged \
-  --user 0:0 \
-  -v vocat-data:/opt/vocat/data \
-  -v /dev:/dev \
-  -v /sys:/sys:ro \
-  ghcr.io/mengmengcode/vocat:latest
-```
-
-容器启动后打开 `http://<server-address>:7575`。必须使用主机网络，才能让 QMI 网络接口保持对 Vocat 可见；串口、QMI 控制节点、TUN 接口、网络配置以及容器启动后新增的设备则需要特权设备访问。`/dev` 绑定挂载使新的 `ttyUSB*`、`ttyACM*`、`cdc-wdm*` 和 MHI `wwan*` 节点无需重建容器即可见。
-
-该模式有意赋予 Vocat 对主机设备和网络栈的广泛访问权限，请仅在受信任的 Linux 主机上使用。自动发现会识别受支持的 Quectel USB 模组（USB 厂商 ID `2c7c`），以及通过 Linux WWAN 子系统暴露的 PCIe/MHI 模组；它不能识别任意模组布局。仅用 `--device` 映射单个节点，例如 `/dev/ttyUSB2`、`/dev/cdc-wdm0` 或 `/dev/wwan0qmi0`，会将容器限定在这些固定节点上，无法提供完整的多设备或热插拔发现。
-
-在 OpenWrt 主机上，fw4 的 input 链会丢弃来自其未管理接口的新连接，其中包括 Vocat 为每个 VoWiFi 会话创建的 TUN 接口。因此 Vocat 会用镜像自带的 `nft` 插入范围很窄的 `vocat-ims-*` 放行规则（仅 P-CSCF 到协商得到的内层地址）。缺少这些规则时 IMS 注册和发短信仍然正常，但收短信和来电会被拒绝。如果镜像自带的 `nft` 无法读取主机规则集，Vocat 会记录 `nft could not inspect the OpenWrt fw4 input chain`，此时可让 `VOCAT_NFT` 指向主机自己的 nft：
-
-```bash
-cat > /opt/vocat-host-nft <<'EOF'
-#!/bin/sh
-exec /host/lib/ld-musl-$(uname -m).so.1 --library-path /host/usr/lib:/host/lib /host/usr/sbin/nft "$@"
-EOF
-chmod 755 /opt/vocat-host-nft
-# 在上面的 docker run 命令中追加：
-#   -v /usr:/host/usr:ro -v /lib:/host/lib:ro \
-#   -v /opt/vocat-host-nft:/usr/local/bin/host-nft:ro \
-#   -e VOCAT_NFT=/usr/local/bin/host-nft
-```
-
-GHCR 镜像发布为 `linux/amd64` 与 `linux/arm64`。
-
-> [!TIP]
-> **NAS / QNAP Container Station 部署说明**：
-> 在 QNAP QTS / QuTS hero（Container Station）等 NAS 操作系统上，自定义的非 root 管理员账号和卷隔离机制可能导致 Docker 命名卷（例如 `-v vocat-data:/opt/vocat/data`）在一次性的 `bootstrap-admin` 初始化和后台服务容器中解析为不同的隔离路径，从而在 Web 登录时出现“密码错误”。
-> 在 NAS 环境中，强烈建议初始化和运行时均以主机绝对路径的绑定挂载替代命名卷（例如 QNAP 上的 `-v /share/Container/vocat/data:/opt/vocat/data`），以保证 SQLite 数据库持久化存储的一致性。
-
-### USB SIM 读卡器
-
-USB SIM 读卡器使用 Linux PC/SC 服务。一键安装程序会在支持的软件包管理器上自动安装并启动 `pcscd` 及 CCID 驱动。Debian/Ubuntu 上等效的手动安装命令为 `apt install pcscd libccid`。如果 USB 已识别 CCID 读卡器，但 PC/SC 不可用，VoCat 会继续在添加设备对话框中显示该读卡器，并报告缺少的服务或驱动，而不是静默隐藏它。
-
-### QMI 命令行工具
-
-VoCat 使用 `qmicli` 验证 QMI 控制通道是否就绪，并使用 `qmi-proxy` 复用对该通道的访问。分组数据会话由内置 QMI WDS 客户端管理，而非使用 `qmi-network` 的 CID/PDH 状态文件。一键安装程序会安装并验证相应工具。手动部署时，Debian/Ubuntu 使用 `apt install libqmi-utils`；Arch Linux 使用 `pacman -S libqmi`，Alpine 使用 `apk add qmi-utils`，OpenWrt 使用 `opkg install qmi-utils`。
-
-`vocat doctor --repair-dji-qmi` 会在更改任何 USB 驱动绑定或置位 DTR 之前检查 `qmicli`。如果该工具不可用，命令会停止并给出安装提示，保持设备当前状态不变。
+脚本会检查并在支持的系统上安装相关依赖。完全手动部署时，Debian/Ubuntu 可用 `apt install pcscd libccid libqmi-utils`，并确保 PC/SC 服务正常运行。其他发行版使用其对应软件源中的 PC/SC、CCID、QMI 工具；VoWiFi 还需要内核具备 XFRM/IPsec 支持。
 
 ## 配置
 
@@ -249,27 +256,39 @@ USSI 会话处理遵循 [3GPP TS 24.390](https://www.etsi.org/deliver/etsi_ts/12
 
 ## 更新
 
-检查是否有更新的 GitHub Release：
+下载本仓库新版本的通用安装包，解压后运行 `bash install.sh`；普通用户使用 `sudo bash install.sh`。使用单架构方式时，同时更新该版本的程序、`SHA256SUMS`、安装脚本和 `VERSION`，再执行上面的单架构安装命令。
+
+脚本保留现有账号和数据，并在替换程序前检查数据库兼容性。更新重要设备前应备份配置和数据。已安装相同版本会跳过；需要重新执行安装时，在相同安装命令末尾加 `--force`。
+
+安装脚本会将 `/etc/vocat/env` 中的 `VOCAT_REPO` 设置为 `qingchanyo/Vocat-cancels-SMS`，但不会保存 GitHub Token。私有仓库的内置联网更新需要另外配置认证；本教程使用下载后运行安装脚本的方式，不依赖内置更新。不要使用指向 `MengMengCode/VoCat` 的官方更新命令，以免换回原版。
+
+### 验证与服务管理
+
+脚本安装后检查版本：
 
 ```bash
-vocat update --check --repo MengMengCode/VoCat
+vocat version
 ```
 
-安装最新发布版：
+systemd Linux（root）：
 
 ```bash
-sudo vocat update --repo MengMengCode/VoCat
+systemctl status vocat --no-pager
+systemctl restart vocat
+journalctl -u vocat -n 100 --no-pager
 ```
 
-更新器会下载与当前 Linux 架构匹配的二进制，使用已发布的 `SHA256SUMS` 进行校验，原子性地替换可执行文件，并在可用时重启 `vocat` systemd 服务。
-
-Docker 安装的更新方式：
+OpenWrt/Kwrt（root）：
 
 ```bash
-docker pull ghcr.io/mengmengcode/vocat:latest
+/etc/init.d/vocat status
+/etc/init.d/vocat restart
+logread -e vocat
 ```
 
-拉取新镜像后重建容器。
+状态或日志命令用于查看运行情况；`restart` 用于需要时重启服务，不必每次查看状态都执行。完全手动前台运行时，没有上述服务，版本请用 `/opt/vocat/bin/vocat version` 查看。
+
+短信开关只控制本地对目的地的拦截。实际发送与送达取决于模组、SIM 和运营商；已通过构建及自动化测试，尚未在你的设备上验证实际短信送达。
 
 ## 开发
 
@@ -309,6 +328,9 @@ go build -trimpath -ldflags "-s -w" -o vocat ./cmd/vocat
 ```
 
 ## 发布自动化
+
+此定制版使用 Actions 中的 **Installable private release** 工作流，手动运行时填写新的 `v0.3.31-plus86.N` 版本号即可构建、测试并发布安装包。下面是保留的上游工作流说明，不代表已发布本定制版 Docker 镜像。
+
 
 推送版本标签会触发两个 GitHub Actions 工作流：
 

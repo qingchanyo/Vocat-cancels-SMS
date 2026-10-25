@@ -1,6 +1,6 @@
-> **+86 短信开关定制版：** [下载可安装版本](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) · [全新安装与升级说明](docs/INSTALL_PLUS86.md)
+> **+86 短信开关定制版：** [下载安装包](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) · [中文安装教程](docs/INSTALL_PLUS86.md) · [中文 README](docs/README.zh-CN.md)
 >
-> 请下载 Releases → Assets 中的 `linux-all.tar.gz` 安装包。下面保留的上游说明包含原版安装地址；安装此定制版请使用上面的专用说明。
+> 支持通用安装包、单架构脚本安装和手动运行。以下安装和更新说明已适配本私有仓库。
 
 <p align="center">
   <img src="web/public/favicon.svg" width="96" alt="Vocat">
@@ -68,186 +68,107 @@ Available features depend on the module firmware, USB composition, SIM/eSIM capa
 
 ## Installation
 
-### One-click Linux installation
+This private fork adds a persistent **Allow SMS to +86** switch to VoCat v0.3.31. See the [complete Chinese installation guide](docs/INSTALL_PLUS86.md) for step-by-step instructions, including single-architecture installation.
 
-As root (including OpenWrt/Kwrt, where `sudo` is normally absent):
+### Linux script installation
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh | bash
-```
-
-From a normal user on a distribution with sudo:
+Sign in to GitHub, open [this repository's Releases](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest), and download `vocat-v0.3.31-plus86.1-linux-all.tar.gz` from **Assets**. Transfer it to the Linux host. Anonymous `curl`/`wget` cannot download private assets; the local installation below requires no GitHub token. Do not download `Source code` for a prebuilt installation.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh | sudo bash
+tar -xzf vocat-v0.3.31-plus86.1-linux-all.tar.gz
+cd vocat-install
 ```
 
-Check the host's VoWiFi/XFRM prerequisites without installing VoCat:
+As root (including OpenWrt/Kwrt):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh | bash -s -- --check-env
+bash install.sh
 ```
 
-Install a specific version:
+As a normal user on a distribution with sudo:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh -o install.sh
-sudo bash install.sh 0.0.2
+sudo bash install.sh
 ```
 
-VoWiFi IMS requires Linux XFRM/IPsec. On OpenWrt/Kwrt the installer attempts
-to install matching `ip-full`, `kmod-ipsec`, `kmod-ipsec4/6`,
-`kmod-crypto-authenc`, AES-CBC and SHA1 packages from the firmware's own feed.
-If matching kernel modules are unavailable, use a firmware that includes them;
-never force-install kmods built for a different kernel.
-
-If your kernel cannot provide XFRM/IPsec and you only need non-VoWiFi features
-such as cellular SMS or data, install with `--skip-vowifi-check`:
+Check host prerequisites without installing the VoCat executable (this can still install dependencies and start PC/SC):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MengMengCode/VoCat/master/scripts/install.sh -o install.sh
-sudo bash install.sh --skip-vowifi-check
+bash install.sh --check-env
 ```
+
+Install a specific version by downloading its matching bundle first:
+
+```bash
+bash install.sh 0.3.31-plus86.1
+```
+
+For non-VoWiFi use only, skip the XFRM/IPsec check:
+
+```bash
+bash install.sh --skip-vowifi-check
+```
+
+These option examples assume root; prepend `sudo` as needed. Use the actual filename and version of future releases. The host needs Bash, tar and sha256sum; dependency installation may require Internet access. VoWiFi requires Linux XFRM/IPsec and matching kernel modules on OpenWrt.
 
 The installer:
 
-- detects `amd64`, `386`, `arm64`, `aarch64`, or `armv7`;
-- downloads the matching GitHub Release binary;
-- verifies it against `SHA256SUMS`;
-- installs Vocat under `/opt/vocat`;
-- creates a hardened systemd service with the hardware and network access required by Vocat;
-- stores runtime configuration in `/etc/vocat/env`;
-- generates a random initial administrator password on first installation.
+- selects the local binary for `amd64`, `386`, `arm64/aarch64` or `armv7`;
+- verifies SHA-256 checksums and executable compatibility;
+- checks/installs QMI, PC/SC and VoWiFi dependencies;
+- installs the executable under `/opt/vocat/bin` and data under `/opt/vocat/data`;
+- creates a systemd or OpenWrt/procd service and the `vocat` command;
+- saves runtime configuration in `/etc/vocat/env`, with this fork as the update source;
+- initializes `admin` on first installation and prints its random password once.
 
-After installation, open:
-
-```text
-http://<server-address>:7575
-```
+Open `http://<server-address>:7575`, sign in, and enable **Allow SMS to +86** in Settings when needed. The switch is off by default.
 
 ### Manual binary installation
 
-Download the matching binary and `SHA256SUMS` from GitHub Releases:
+Download one matching binary and `SHA256SUMS` from the same Release:
 
 | Platform | Release file |
 | --- | --- |
 | Linux x86-64 | `vocat-linux-amd64` |
 | Linux x86 32-bit | `vocat-linux-386` |
-| Linux ARM64 | `vocat-linux-arm64` |
-| Linux AArch64 | `vocat-linux-aarch64` |
+| Linux ARM64 / AArch64 | `vocat-linux-arm64` |
 | Linux ARMv7 | `vocat-linux-armv7` |
 
-Verify and install it:
+AArch64 uses the ARM64 file in this release. Keep the original filename.
+
+For a complete single-architecture installation, also download [scripts/install.sh](https://github.com/qingchanyo/Vocat-cancels-SMS/blob/v0.3.31-plus86.1/scripts/install.sh) using **Download raw file**. Put all three files in one directory, then run from that directory:
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-sudo install -d -m 0755 /opt/vocat/bin /opt/vocat/data
-sudo install -m 0755 vocat-linux-amd64 /opt/vocat/bin/vocat
-read -rsp "Admin password: " VOCAT_BOOTSTRAP_PASSWORD; echo
-printf '%s\n' "$VOCAT_BOOTSTRAP_PASSWORD" | sudo /opt/vocat/bin/vocat bootstrap-admin
-unset VOCAT_BOOTSTRAP_PASSWORD
-sudo env \
-  VOCAT_DATABASE_PATH=/opt/vocat/data/vocat.db \
-  /opt/vocat/bin/vocat serve
+printf '%s\n' 'v0.3.31-plus86.1' > VERSION
 ```
 
-This manual command runs Vocat in the foreground. Use `vocat serve` so the
-process starts the server directly; running `vocat` without arguments as root
-on a TTY opens the interactive management menu instead. Use the one-click
-installer when a managed systemd service and automatic restart are required.
+As root:
+
+```bash
+VOCAT_LOCAL_DIR="$PWD" \
+VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
+bash install.sh
+```
+
+As a normal user:
+
+```bash
+sudo env VOCAT_LOCAL_DIR="$PWD" \
+VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
+bash install.sh
+```
+
+This validates only the selected architecture and installs the same managed service as the full bundle. Do not use the full bundle's wrapper `install.sh` for this three-file method. Match `VERSION` to the downloaded release.
+
+For foreground-only deployment without service installation, follow the [manual executable instructions](docs/INSTALL_PLUS86.md#只运行二进制前台运行不设置开机启动). They cover checksum validation, administrator initialization, and `vocat serve`. Running `vocat` without arguments as root on a TTY opens the management menu.
 
 ### Docker
 
-For a Linux host that must discover every attached supported Quectel modem and
-continue seeing USB hot-plug events, run Vocat in hardware-access mode:
+Use this fork's Linux binaries or installation bundle for the release documented here. The upstream `ghcr.io/mengmengcode/vocat` image does not contain this fork's +86 switch and must not be used to install or update this customized version.
 
-```bash
-docker pull ghcr.io/mengmengcode/vocat:latest
+### USB SIM readers and QMI utilities
 
-read -rsp "Admin password: " VOCAT_BOOTSTRAP_PASSWORD; echo
-printf '%s\n' "$VOCAT_BOOTSTRAP_PASSWORD" | docker run --rm -i \
-  --user 0:0 \
-  -v vocat-data:/opt/vocat/data \
-  --entrypoint /opt/vocat/bin/vocat \
-  ghcr.io/mengmengcode/vocat:latest bootstrap-admin
-unset VOCAT_BOOTSTRAP_PASSWORD
-
-docker run -d \
-  --name vocat \
-  --restart unless-stopped \
-  --network host \
-  --privileged \
-  --user 0:0 \
-  -v vocat-data:/opt/vocat/data \
-  -v /dev:/dev \
-  -v /sys:/sys:ro \
-  ghcr.io/mengmengcode/vocat:latest
-```
-
-Open `http://<server-address>:7575` after the container starts. Host networking
-is required so QMI network interfaces remain visible to Vocat, while privileged
-device access is required for serial ports, QMI control nodes, TUN interfaces,
-network configuration, and devices added after the container starts. The
-`/dev` bind mount makes new `ttyUSB*`, `ttyACM*`, `cdc-wdm*`, and MHI
-`wwan*` nodes visible without recreating the container.
-
-This mode intentionally gives Vocat broad access to the host's devices and
-network stack. Use it only on a trusted Linux host. The automatic discovery
-identifies supported Quectel USB modems (USB vendor ID `2c7c`) and China Mobile ML307 series modules by product string, and PCIe/MHI
-modems exposed through the Linux WWAN subsystem; it does not identify arbitrary
-modem layouts. Mapping only individual nodes with `--device`, such as
-`/dev/ttyUSB2`, `/dev/cdc-wdm0`, or `/dev/wwan0qmi0`, limits the container to
-those fixed nodes and does not provide complete multi-device or hot-plug discovery.
-
-On OpenWrt hosts, the fw4 input chain drops new connections from interfaces it
-does not manage, including Vocat's per-session VoWiFi TUN. Vocat therefore
-inserts narrow `vocat-ims-*` accept rules (P-CSCF to the negotiated inner
-address) with the `nft` bundled in the image. Without them IMS registration and
-outgoing SMS still work, but incoming SMS and calls are rejected. If the bundled
-`nft` cannot read the host ruleset, Vocat logs `nft could not inspect the
-OpenWrt fw4 input chain`; point `VOCAT_NFT` at the host's own nft instead:
-
-```bash
-cat > /opt/vocat-host-nft <<'EOF'
-#!/bin/sh
-exec /host/lib/ld-musl-$(uname -m).so.1 --library-path /host/usr/lib:/host/lib /host/usr/sbin/nft "$@"
-EOF
-chmod 755 /opt/vocat-host-nft
-# Add to the docker run command above:
-#   -v /usr:/host/usr:ro -v /lib:/host/lib:ro \
-#   -v /opt/vocat-host-nft:/usr/local/bin/host-nft:ro \
-#   -e VOCAT_NFT=/usr/local/bin/host-nft
-```
-
-The GHCR image is published for `linux/amd64` and `linux/arm64`.
-
-> [!TIP]
-> **NAS / QNAP Container Station Deployment Note**:
-> On NAS operating systems like QNAP QTS / QuTS hero (Container Station), custom non-root administrator accounts and volume isolation mechanisms may cause Docker named volumes (e.g. `-v vocat-data:/opt/vocat/data`) to resolve to different isolated paths between the one-off `bootstrap-admin` initialization and the daemon service container, leading to "Incorrect password" errors during Web login.
-> For NAS environments, it is strongly recommended to replace named volumes with a host absolute path bind mount (e.g. `-v /share/Container/vocat/data:/opt/vocat/data` on QNAP) for both initialization and runtime to guarantee consistent SQLite database persistence.
-
-### USB SIM readers
-
-USB SIM readers use the Linux PC/SC service. The one-click installer installs
-and starts `pcscd` plus the CCID driver automatically on supported package
-managers. On Debian/Ubuntu, the equivalent manual setup is
-`apt install pcscd libccid`. If USB sees a CCID reader but PC/SC is unavailable,
-VoCat keeps the reader visible in the add-device dialog and reports the missing
-service or driver instead of silently hiding it.
-
-### QMI command-line utilities
-
-VoCat uses `qmicli` to verify that a QMI control channel is ready and
-`qmi-proxy` to multiplex access to it. Packet-data sessions are managed by the
-built-in QMI WDS client instead of `qmi-network` CID/PDH state files. The
-one-click installer installs and verifies the corresponding utilities. For manual deployment,
-Debian/Ubuntu uses `apt install libqmi-utils`; Arch Linux uses
-`pacman -S libqmi`, Alpine uses `apk add qmi-utils`, and OpenWrt uses
-`opkg install qmi-utils`.
-
-`vocat doctor --repair-dji-qmi` checks for `qmicli` before changing any USB
-driver binding or asserting DTR. If the utility is unavailable, the command
-stops with an installation hint and leaves the current device state untouched.
+The installer checks these dependencies. For fully manual Debian/Ubuntu deployment, install `pcscd`, `libccid` and `libqmi-utils` and ensure the PC/SC service is running. Other distributions require their corresponding packages; VoWiFi also requires XFRM/IPsec support.
 
 ## Configuration
 
@@ -297,27 +218,11 @@ USSI dialog handling follows [3GPP TS 24.390](https://www.etsi.org/deliver/etsi_
 
 ## Updating
 
-Check for a newer GitHub Release:
+Download a new release from **this private repository**, extract it, and rerun `bash install.sh` (or `sudo bash install.sh`). For single-architecture installations, replace the binary, checksums, installer and `VERSION` together, then rerun the local installation command above. Existing credentials and data are retained; back up important data before updating. Use `--force` if reinstalling the same version is required.
 
-```bash
-vocat update --check --repo MengMengCode/VoCat
-```
+The installer sets `VOCAT_REPO=qingchanyo/Vocat-cancels-SMS` but does not store a GitHub token. Built-in online updates against private repositories require separate authentication; this guide uses local installation files. Do not run upstream update commands or pull the upstream Docker image, which would replace this customized build.
 
-Install the latest release:
-
-```bash
-sudo vocat update --repo MengMengCode/VoCat
-```
-
-The updater downloads the binary matching the current Linux architecture, verifies it with the published `SHA256SUMS`, replaces the executable atomically, and restarts the `vocat` systemd service when available.
-
-For Docker installations:
-
-```bash
-docker pull ghcr.io/mengmengcode/vocat:latest
-```
-
-Recreate the container after pulling the new image.
+After script installation, check `vocat version` and `systemctl status vocat --no-pager` (OpenWrt: `/etc/init.d/vocat status`). See the [Chinese guide](docs/INSTALL_PLUS86.md) for logs and service management. Actual modem/carrier SMS delivery has not been tested on your device.
 
 ## Development
 
@@ -357,6 +262,9 @@ go build -trimpath -ldflags "-s -w" -o vocat ./cmd/vocat
 ```
 
 ## Release automation
+
+This fork uses **Installable private release** in Actions to test, build and publish installation bundles. Run it manually with a new `v0.3.31-plus86.N` version. The following describes the retained upstream workflows, not a confirmed Docker image release for this fork.
+
 
 Pushing a version tag starts two GitHub Actions workflows:
 
