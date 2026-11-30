@@ -19,6 +19,10 @@ const (
 	DeviceTypeML307        = "ml307"
 	DeviceTypePCIeEC20EC25 = "pcie_ec20_ec25"
 	DeviceTypeUSBSIMReader = "usb_sim_reader"
+	// DeviceTypeZXIC marks the verified ZXIC platform (USB 19d2:0536).
+	// Behavioral adaptation keys on the candidate's chipset; the type is
+	// the stable user-facing marker for the adapted platform.
+	DeviceTypeZXIC = "zxic"
 )
 
 // NormalizeDeviceType returns a stable persisted device type identifier.
@@ -31,6 +35,8 @@ func NormalizeDeviceType(value string) string {
 		return DeviceTypeDJI4G
 	case DeviceTypeML307:
 		return DeviceTypeML307
+	case DeviceTypeZXIC:
+		return DeviceTypeZXIC
 	case DeviceTypeUSBSIMReader:
 		return DeviceTypeUSBSIMReader
 	case "", DeviceTypePCIeEC20EC25:
@@ -42,6 +48,20 @@ func NormalizeDeviceType(value string) string {
 
 func (s *Store) UpsertDevice(ctx context.Context, value Device) error {
 	return upsertDevice(ctx, s.db, value)
+}
+
+// RefreshPCSCUSBPath updates the topology of a matched reader. If the saved
+// reader binding changed since discovery, the caller must resolve it again.
+func (s *Store) RefreshPCSCUSBPath(ctx context.Context, saved Device, path string) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE devices SET usb_path = ?, updated_at = ?
+		WHERE id = ? AND device_type = ? AND control_device = ? AND usb_path = ?
+	`, path, time.Now().UTC().Unix(), saved.ID, DeviceTypeUSBSIMReader, saved.ControlDevice, saved.USBPath)
+	if err != nil {
+		return false, fmt.Errorf("refresh PC/SC USB path for device %q: %w", saved.ID, err)
+	}
+	affected, err := result.RowsAffected()
+	return affected > 0, err
 }
 
 // SaveDeviceState stores configuration and the supplied runtime snapshots in

@@ -199,6 +199,20 @@ func TestML307DeviceTypeNormalizesAndPersists(t *testing.T) {
 	}
 }
 
+func TestZXICDeviceTypeNormalizesAndPersists(t *testing.T) {
+	if got := NormalizeDeviceType(" ZXIC "); got != DeviceTypeZXIC {
+		t.Fatalf("NormalizeDeviceType(ZXIC) = %q", got)
+	}
+	database := openTestStore(t, ":memory:")
+	if err := database.UpsertDevice(context.Background(), Device{ID: "zxic", Name: "ZXIC", DeviceType: " zxic "}); err != nil {
+		t.Fatalf("UpsertDevice: %v", err)
+	}
+	got, err := database.Device(context.Background(), "zxic")
+	if err != nil || got.DeviceType != DeviceTypeZXIC {
+		t.Fatalf("persisted type = %q, err = %v", got.DeviceType, err)
+	}
+}
+
 func TestMigration8DefaultsExistingDevicesToPCIeType(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "device-type.db")
@@ -612,6 +626,33 @@ func TestUSBSIMReaderConfigurationIsWiFiCallingOnly(t *testing.T) {
 	bad.SIMPIN = "12x4"
 	if err := database.UpsertDevice(ctx, bad); err == nil {
 		t.Fatal("non-numeric SIM PIN was accepted")
+	}
+}
+
+func TestRefreshPCSCUSBPathPreservesUpdatedConfig(t *testing.T) {
+	ctx := context.Background()
+	database := openTestStore(t, ":memory:")
+	saved := Device{ID: "reader", Name: "Reader", DeviceType: DeviceTypeUSBSIMReader, ControlDevice: "Reader 00 00", USBPath: "1-1"}
+	if err := database.UpsertDevice(ctx, saved); err != nil {
+		t.Fatal(err)
+	}
+	edited := saved
+	edited.Name = "Renamed reader"
+	if err := database.UpsertDevice(ctx, edited); err != nil {
+		t.Fatal(err)
+	}
+	if updated, err := database.RefreshPCSCUSBPath(ctx, saved, "2-1"); err != nil || !updated {
+		t.Fatalf("refresh path: updated=%v, err=%v", updated, err)
+	}
+	if updated, err := database.RefreshPCSCUSBPath(ctx, saved, "3-1"); err != nil || updated {
+		t.Fatalf("stale path refresh: updated=%v, err=%v", updated, err)
+	}
+	got, err := database.Device(ctx, saved.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.USBPath != "2-1" || got.Name != edited.Name {
+		t.Fatalf("path refresh saved path=%q and name=%q", got.USBPath, got.Name)
 	}
 }
 

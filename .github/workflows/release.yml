@@ -1,160 +1,78 @@
-name: release-binaries
-
+name: Custom VoCat release
 on:
   push:
-    tags:
-      - "v*"
+    branches: ['custom/v0.4.3-plus86-e911.1']
   workflow_dispatch:
-
 permissions:
   contents: write
-
+concurrency:
+  group: custom-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  web:
-    runs-on: ubuntu-latest
+  release:
+    if: github.repository == 'qingchanyo/Vocat-cancels-SMS'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Checkout reviewed source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Build embedded web UI
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build and test web UI
         working-directory: web
         run: |
           npm ci --no-audit --no-fund
+          npm test
           npm run build
-      - name: Upload embedded web UI
-        uses: actions/upload-artifact@v6
-        with:
-          name: web-dist
-          path: web/dist
-          if-no-files-found: error
-          retention-days: 1
-
-  test:
-    needs: web
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Download embedded web UI
-        uses: actions/download-artifact@v7
-        with:
-          name: web-dist
-          path: web/dist
-      - name: Test
-        run: go test ./...
-
-  binaries:
-    needs: [web, test]
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux-amd64
-            goarch: amd64
-            goarm: ""
-            filename: vocat-linux-amd64
-          - target: linux-386
-            goarch: "386"
-            goarm: ""
-            filename: vocat-linux-386
-          - target: linux-arm64
-            goarch: arm64
-            goarm: ""
-            filename: vocat-linux-arm64
-          - target: linux-aarch64
-            goarch: arm64
-            goarm: ""
-            filename: vocat-linux-aarch64
-          - target: linux-armv7
-            goarch: arm
-            goarm: "7"
-            filename: vocat-linux-armv7
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Download embedded web UI
-        uses: actions/download-artifact@v7
-        with:
-          name: web-dist
-          path: web/dist
-      - name: Set up QEMU for ARM64 runtime smoke test
-        if: matrix.goarch == 'arm64'
-        uses: docker/setup-qemu-action@v4
+      - name: Test Go, E911 protocols and SMS policy
+        run: |
+          go test ./...
+          go vet ./internal/smspolicy ./internal/server ./internal/mcp ./internal/vowifi/e911 ./internal/update
+      - name: Test local installer preparation
+        run: |
+          python3 scripts/test_install_bundle.py
+          bash -n scripts/install.sh scripts/install-bundle.sh scripts/build-custom-release.sh
+      - name: Install test browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Test SMS switch in browser
+        working-directory: web
+        run: npx playwright test sms-destination.spec.ts
+      - name: Enable ARM64 runtime verification
+        uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
-      - name: Build ${{ matrix.target }}
+      - name: Build and verify release packages
+        run: |
+          bash scripts/build-custom-release.sh
+          build/release/vocat-linux-arm64 version
+      - name: Publish verified release
         env:
-          GOOS: linux
-          GOARCH: ${{ matrix.goarch }}
-          GOARM: ${{ matrix.goarm }}
-          CGO_ENABLED: "0"
-          OUTPUT: dist/${{ matrix.filename }}
-          VERSION: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          mkdir -p dist
-          VERSION="${VERSION#v}"
-          BUILD_TIME="$(git show -s --format=%cI HEAD)"
-          go build -trimpath \
-            -ldflags "-s -w -X vocat/internal/buildinfo.Version=${VERSION} -X vocat/internal/buildinfo.BuildTime=${BUILD_TIME}" \
-            -o "$OUTPUT" \
-            ./cmd/vocat
-          chmod 0755 "$OUTPUT"
-          if readelf -l "$OUTPUT" | grep -q 'Requesting program interpreter'; then
-            echo "ERROR: $OUTPUT unexpectedly requires a dynamic loader" >&2
-            readelf -l "$OUTPUT" >&2
-            exit 1
-          fi
-          case "${{ matrix.goarch }}" in
-            amd64|arm64) "$OUTPUT" version ;;
-          esac
-      - name: Upload ${{ matrix.target }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: binary-${{ matrix.target }}
-          path: dist/${{ matrix.filename }}
-          if-no-files-found: error
-          retention-days: 1
-
-  github-release:
-    if: github.ref_type == 'tag'
-    needs: binaries
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - name: Download binaries
-        uses: actions/download-artifact@v7
-        with:
-          pattern: binary-*
-          path: dist
-          merge-multiple: true
-      - name: Generate checksums
-        working-directory: dist
-        run: sha256sum vocat-linux-* | sort > SHA256SUMS
-      - name: Create or update GitHub Release
-        run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          set -euo pipefail
+          tag=$(tr -d '\r\n' < VERSION)
+          if gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
+            python3 - "$RUNNER_TEMP/existing-release.json" "$GITHUB_SHA" <<'PY'
+          import json, sys
+          release = json.load(open(sys.argv[1]))
+          if not release['isDraft'] or release['targetCommitish'] != sys.argv[2]:
+              raise SystemExit('Refusing to overwrite a published release or a draft from another commit')
+          PY
           else
-            gh release create "$GITHUB_REF_NAME" dist/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$GITHUB_REF_NAME" \
-              --generate-notes \
-              --verify-tag
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "VoCat $tag · +86 switch / Red Pocket E911" \
+              --notes-file "docs/RELEASE_$tag.md"
           fi
+          gh release upload "$tag" build/release/* --clobber
+          gh release edit "$tag" --draft=false --latest

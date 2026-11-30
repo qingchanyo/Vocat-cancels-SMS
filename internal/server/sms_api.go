@@ -16,6 +16,7 @@ import (
 	"vocat/internal/developer"
 	"vocat/internal/device"
 	"vocat/internal/smsdecode"
+	"vocat/internal/smspolicy"
 	"vocat/internal/store"
 	"vocat/internal/vowifi"
 )
@@ -24,22 +25,12 @@ type imsSMSController interface {
 	SendSMS(context.Context, string, vowifi.SMSSubmitRequest) (vowifi.SMSSubmitResult, error)
 }
 
-const allowChinaSMSSettingKey = "sms.allow_china_destinations"
+const allowChinaSMSSettingKey = smspolicy.AllowChinaSettingKey
 
 // Read on demand so toggling the setting takes effect without a restart.
 // Missing, invalid, or unreadable settings preserve the upstream restriction.
 func (s *Server) allowChinaSMS(ctx context.Context) bool {
-	if s.store == nil {
-		return false
-	}
-	setting, err := s.store.AppSetting(ctx, allowChinaSMSSettingKey)
-	if err != nil {
-		return false
-	}
-	var document struct {
-		Enabled bool `json:"enabled"`
-	}
-	return json.Unmarshal(setting.Value, &document) == nil && document.Enabled
+	return smspolicy.AllowChina(ctx, s.store)
 }
 
 func (s *Server) writeSMSSettings(w http.ResponseWriter, r *http.Request) {
@@ -253,34 +244,6 @@ func (s *Server) smsStoreFilter(ctx context.Context, deviceID, requestedIMEI str
 		filter.ModemIMEI = imei
 	}
 	return filter
-}
-
-// blockedSMSDestination reports whether the recipient is in a barred country.
-// Normalization mirrors the PDU/IMS paths so the block cannot be sidestepped by
-// dropping the leading "+" or using a 00 international prefix.
-func blockedSMSDestination(phone string) (bool, string) {
-	var digits strings.Builder
-	for _, c := range strings.TrimSpace(phone) {
-		if c >= '0' && c <= '9' {
-			digits.WriteRune(c)
-		}
-	}
-	d := digits.String()
-	if strings.HasPrefix(d, "00") {
-		d = d[2:]
-	}
-	if strings.HasPrefix(d, "86") {
-		return true, "SMS to +86 (China) destinations is not allowed"
-	}
-	return false, ""
-}
-
-func (s *Server) blockedSMSDestination(ctx context.Context, phone string) (bool, string) {
-	blocked, reason := blockedSMSDestination(phone)
-	if blocked && s.allowChinaSMS(ctx) {
-		return false, ""
-	}
-	return blocked, reason
 }
 
 func (s *Server) handleSMSSend(w http.ResponseWriter, r *http.Request) {

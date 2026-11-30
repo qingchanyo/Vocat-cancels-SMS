@@ -56,7 +56,7 @@ func smsNotificationRetryDelay(consecutiveFailures int) time.Duration {
 	return delay
 }
 
-var smsOnlyNotificationChannels = []string{"bark", "email", "pushplus", "webhook", "wecom", "lark", "meow"}
+var smsOnlyNotificationChannels = []string{"bark", "email", "pushplus", "webhook", "wecom", "lark", "meow", "qqbot"}
 
 type smsNotification struct {
 	DeviceID    string
@@ -261,6 +261,9 @@ func validateSMSNotificationConfig(channel string, config map[string]any) error 
 	if channel == "meow" {
 		return validateMeowNotificationConfig(config)
 	}
+	if channel == "qqbot" {
+		return validateQQBotNotificationConfig(config)
+	}
 	switch channel {
 	case "bark", "email", "webhook", "wecom", "lark":
 		if err := validateNotificationTestConfig(channel, config); err != nil {
@@ -329,6 +332,9 @@ func sendSMSNotification(ctx context.Context, channel string, config map[string]
 	if channel == "meow" {
 		return sendMeowNotification(ctx, config, &message.DeviceID, "收到新短信", message.DetailText())
 	}
+	if channel == "qqbot" {
+		return sendQQBotNotification(ctx, config, &message.DeviceID, "收到新短信", message.DetailText())
+	}
 	switch channel {
 	case "bark":
 		return sendBarkSMSNotification(ctx, config, message)
@@ -348,36 +354,8 @@ func sendSMSNotification(ctx context.Context, channel string, config map[string]
 }
 
 func sendBarkSMSNotification(ctx context.Context, config map[string]any, message smsNotification) error {
-	if !notificationMatchesDevice(configStrings(config, "device_ids"), message.DeviceID) {
-		return nil
-	}
-	client, err := restrictedHTTPClient(ctx, 6*time.Second, "")
-	if err != nil {
-		return err
-	}
-	payload := map[string]any{"title": "收到新短信", "body": message.DetailText()}
-	for _, field := range []string{"group", "icon", "level"} {
-		if value := configString(config, field); value != "" {
-			payload[field] = value
-		}
-	}
-	encoded, _ := json.Marshal(payload)
-	for _, destination := range configStrings(config, "urls") {
-		parsed, err := validateOutboundURL(ctx, destination, false)
-		if err != nil {
-			return err
-		}
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.String(), bytes.NewReader(encoded))
-		if err != nil {
-			return fmt.Errorf("create Bark notification request: %w", err)
-		}
-		request.Header.Set("Content-Type", "application/json; charset=utf-8")
-		request.Header.Set("User-Agent", "vocat-sms-notification/1")
-		if err := performNotificationRequest(client, request, false); err != nil {
-			return err
-		}
-	}
-	return nil
+	return sendBarkNotification(ctx, config, notificationDestinations(config, message.DeviceID),
+		"收到新短信", message.DetailText(), "vocat-sms-notification/1", 6*time.Second)
 }
 
 func sendWebhookSMSNotification(ctx context.Context, config map[string]any, message smsNotification) error {

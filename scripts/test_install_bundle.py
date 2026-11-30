@@ -22,7 +22,7 @@ class BundleInstallerTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.bundle = self.root / "bundle with spaces"
         self.bundle.mkdir()
-        (self.bundle / "VERSION").write_text("v0.3.31-plus86.1\n")
+        (self.bundle / "VERSION").write_text("v0.4.3-plus86-e911.1\n")
         for arch in ["amd64", "386", "arm64", "armv7"]:
             (self.bundle / f"vocat-linux-{arch}").write_text("#!/bin/sh\n[ \"$1\" = version ]\n")
         self.checksums()
