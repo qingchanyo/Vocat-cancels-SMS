@@ -17,8 +17,10 @@ import (
 	"vocat/internal/i18n"
 	"vocat/internal/modem"
 	"vocat/internal/pcsc"
+	"vocat/internal/remoteproc"
 	"vocat/internal/store"
 	"vocat/internal/vowifi"
+	"vocat/internal/vowifi/integration"
 	vowifiruntime "vocat/internal/vowifi/runtime"
 )
 
@@ -403,6 +405,17 @@ func (s *Server) handleDiscoveredDevices(w http.ResponseWriter, r *http.Request)
 		s.writeStoreError(w, err)
 		return true
 	}
+	// Resolve each configured reader against the full scan once so ambiguous
+	// names are left unbound in the discovery dialog as well as runtime actions.
+	readerBindings := make(map[string]string)
+	for _, config := range configured {
+		if config.DeviceBackend == pcsc.HardwareKind || store.NormalizeDeviceType(config.DeviceType) == store.DeviceTypeUSBSIMReader {
+			readerBindings[config.ID] = ""
+			if matched, err := integration.MatchPhysicalDevice(config, devices); err == nil {
+				readerBindings[config.ID] = matched.ID
+			}
+		}
+	}
 	result := make([]map[string]any, 0, len(devices))
 	for _, entry := range devices {
 		if !entry.Discovered {
@@ -421,6 +434,13 @@ func (s *Server) handleDiscoveredDevices(w http.ResponseWriter, r *http.Request)
 		}
 		configuredID := ""
 		for _, config := range configured {
+			if physicalID, readerConfig := readerBindings[config.ID]; readerConfig {
+				if physicalID == entry.ID {
+					configuredID = config.ID
+					break
+				}
+				continue
+			}
 			if physicalMatchesConfig(entry, config) {
 				configuredID = config.ID
 				break
@@ -1791,6 +1811,10 @@ func (s *Server) writeDeviceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "device_not_found", "device was not found or is no longer present")
 	case errors.Is(err, device.ErrNotStarted):
 		writeError(w, http.StatusServiceUnavailable, "device_manager_not_started", "device manager is not started")
+	case errors.Is(err, device.ErrESIMRecovering):
+		writeError(w, http.StatusConflict, "esim_recovering", "eSIM profile switching or recovery is still in progress; wait before retrying")
+	case errors.Is(err, remoteproc.ErrUnavailable):
+		writeError(w, http.StatusServiceUnavailable, "modem_unavailable", "the modem remote processor is unavailable; restore the modem before retrying")
 	case errors.Is(err, device.ErrNoATPort):
 		writeError(w, http.StatusServiceUnavailable, "at_port_unavailable", "device has no usable AT port")
 	case errors.Is(err, device.ErrDataBackendUnavailable):
@@ -1877,6 +1901,13 @@ func (s *Server) dashboardDevices() []map[string]any {
 func (s *Server) physicalForConfig(config store.Device) (device.Device, string, bool) {
 	if s.devices == nil {
 		return device.Device{ID: config.ID}, "", false
+	}
+	if config.DeviceBackend == pcsc.HardwareKind || store.NormalizeDeviceType(config.DeviceType) == store.DeviceTypeUSBSIMReader {
+		entry, err := integration.MatchPhysicalDevice(config, s.devices.List())
+		if err != nil {
+			return device.Device{ID: config.ID}, "", false
+		}
+		return entry, entry.ID, true
 	}
 	if entry, err := s.devices.Get(config.ID); err == nil && entry.Discovered {
 		return entry, entry.ID, true
@@ -2342,6 +2373,8 @@ func fillConfigFromPhysical(config *store.Device, entry device.Device) {
 		config.NetworkEnabled = false
 		config.SMSEnabled = true
 		config.VoWiFiEnabled = true
+	} else if modem.ChipsetForUSB(candidate.VendorID, candidate.ProductID) == modem.ChipsetZXIC {
+		config.DeviceType = store.DeviceTypeZXIC
 	} else if modem.IsML307(candidate) {
 		config.DeviceType = store.DeviceTypeML307
 	} else if modem.IsDJI4GUSB(candidate.VendorID, candidate.ProductID) {
@@ -2373,6 +2406,9 @@ func fillConfigFromPhysical(config *store.Device, entry device.Device) {
 func discoveredDeviceType(candidate modem.Candidate) string {
 	if candidate.HardwareKind == "pcsc" {
 		return store.DeviceTypeUSBSIMReader
+	}
+	if modem.ChipsetForUSB(candidate.VendorID, candidate.ProductID) == modem.ChipsetZXIC {
+		return store.DeviceTypeZXIC
 	}
 	if modem.IsML307(candidate) {
 		return store.DeviceTypeML307

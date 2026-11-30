@@ -91,6 +91,9 @@ func sendAutomaticTaskNotification(ctx context.Context, channel string, config m
 	if channel == "meow" {
 		return sendMeowNotification(ctx, config, &message.Task.DeviceID, message.Title, message.DetailText())
 	}
+	if channel == "qqbot" {
+		return sendQQBotNotification(ctx, config, &message.Task.DeviceID, message.Title, message.DetailText())
+	}
 	switch channel {
 	case "telegram":
 		return sendTelegramTextNotification(ctx, config, message.Task.DeviceID, message.Text)
@@ -135,36 +138,8 @@ func sendTelegramTextNotification(ctx context.Context, config map[string]any, de
 }
 
 func sendBarkTextNotification(ctx context.Context, config map[string]any, deviceID, title, text string) error {
-	if !notificationMatchesDevice(configStrings(config, "device_ids"), deviceID) {
-		return nil
-	}
-	client, err := restrictedHTTPClient(ctx, 8*time.Second, "")
-	if err != nil {
-		return err
-	}
-	payload := map[string]any{"title": title, "body": text}
-	for _, field := range []string{"group", "icon", "level"} {
-		if value := configString(config, field); value != "" {
-			payload[field] = value
-		}
-	}
-	encoded, _ := json.Marshal(payload)
-	for _, destination := range configStrings(config, "urls") {
-		parsed, err := validateOutboundURL(ctx, destination, false)
-		if err != nil {
-			return err
-		}
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.String(), bytes.NewReader(encoded))
-		if err != nil {
-			return err
-		}
-		request.Header.Set("Content-Type", "application/json; charset=utf-8")
-		request.Header.Set("User-Agent", "vocat-automatic-task/1")
-		if err := performNotificationRequest(client, request, false); err != nil {
-			return err
-		}
-	}
-	return nil
+	return sendBarkNotification(ctx, config, notificationDestinations(config, deviceID),
+		title, text, "vocat-automatic-task/1", 8*time.Second)
 }
 
 func sendPushplusTextNotification(ctx context.Context, config map[string]any, deviceID, title, text string) error {

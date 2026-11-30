@@ -1,7 +1,3 @@
-> **+86 短信开关定制版：** [下载安装包](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) · [中文安装教程](docs/INSTALL_PLUS86.md) · [中文 README](docs/README.zh-CN.md)
->
-> 支持通用安装包、单架构脚本安装和手动运行。以下安装和更新说明已适配本私有仓库。
-
 <p align="center">
   <img src="web/public/favicon.svg" width="96" alt="Vocat">
 </p>
@@ -51,7 +47,7 @@ The backend is written in Go, the interface is built with React and TypeScript, 
 | Proxy routing | Upstream SOCKS routing, device bindings, country rules, TCP reachability checks, and UDP Associate checks for WiFi Calling data paths. |
 | Notifications | New inbound SMS forwarding through Telegram, Bark, email, Pushplus, and signed webhooks. Each SMS is delivered as an individual notification. |
 | Telegram bot | Device status, installed-profile listing and switching, WiFi Calling controls, and SMS sending. Sensitive actions require administrator confirmation. |
-| Operations | Authentication, CSRF protection, access policies, audit events, live logs, log retention, health checks, responsive layout, dark mode, and English/Chinese application UI. |
+| Operations | Password and SSO authentication (Pocket ID, GitHub, Generic OAuth2), CSRF protection, access policies, audit events, live logs, log retention, health checks, responsive layout, dark mode, and English/Chinese application UI. |
 | Distribution | Static Linux binaries, systemd installation script, self-update with SHA-256 verification, Docker image, GHCR publishing, and GitHub Actions release builds. |
 
 ## Supported hardware
@@ -68,107 +64,31 @@ Available features depend on the module firmware, USB composition, SIM/eSIM capa
 
 ## Installation
 
-This private fork adds a persistent **Allow SMS to +86** switch to VoCat v0.3.31. See the [complete Chinese installation guide](docs/INSTALL_PLUS86.md) for step-by-step instructions, including single-architecture installation.
+This is the **v0.4.3 +86 SMS switch / Red Pocket E911 custom build**, based on
+[MengMengCode/VoCat](https://github.com/MengMengCode/VoCat) at upstream commit
+`6cfc2fc0d8299924a63a185b6ec666eb53e1c0b2`.
 
-### Linux script installation
+Sign into GitHub and download the ARM64 installer for a Qualcomm 410, or the
+all-architecture installer for other Linux hosts, from
+[Releases](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest).
+This repository is private; anonymous downloads cannot access the assets.
+The bundle includes the executable, embedded web UI and a local installer.
 
-Sign in to GitHub, open [this repository's Releases](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest), and download `vocat-v0.3.31-plus86.1-linux-all.tar.gz` from **Assets**. Transfer it to the Linux host. Anonymous `curl`/`wget` cannot download private assets; the local installation below requires no GitHub token. Do not download `Source code` for a prebuilt installation.
+Upload `vocat-v0.4.3-plus86-e911.1-linux-arm64.tar.gz` to the 410 and run as root:
 
 ```bash
-tar -xzf vocat-v0.3.31-plus86.1-linux-all.tar.gz
+tar -xzf vocat-v0.4.3-plus86-e911.1-linux-arm64.tar.gz
 cd vocat-install
-```
-
-As root (including OpenWrt/Kwrt):
-
-```bash
 bash install.sh
 ```
 
-As a normal user on a distribution with sudo:
+The installer reuses existing accounts, settings and messages when upgrading
+an official v0.4.3 installation. Open Settings and enable **Allow SMS to +86
+destinations**; existing custom preferences are retained. Red Pocket GSMA E911
+setup remains available in the device details.
 
-```bash
-sudo bash install.sh
-```
-
-Check host prerequisites without installing the VoCat executable (this can still install dependencies and start PC/SC):
-
-```bash
-bash install.sh --check-env
-```
-
-Install a specific version by downloading its matching bundle first:
-
-```bash
-bash install.sh 0.3.31-plus86.1
-```
-
-For non-VoWiFi use only, skip the XFRM/IPsec check:
-
-```bash
-bash install.sh --skip-vowifi-check
-```
-
-These option examples assume root; prepend `sudo` as needed. Use the actual filename and version of future releases. The host needs Bash, tar and sha256sum; dependency installation may require Internet access. VoWiFi requires Linux XFRM/IPsec and matching kernel modules on OpenWrt.
-
-The installer:
-
-- selects the local binary for `amd64`, `386`, `arm64/aarch64` or `armv7`;
-- verifies SHA-256 checksums and executable compatibility;
-- checks/installs QMI, PC/SC and VoWiFi dependencies;
-- installs the executable under `/opt/vocat/bin` and data under `/opt/vocat/data`;
-- creates a systemd or OpenWrt/procd service and the `vocat` command;
-- saves runtime configuration in `/etc/vocat/env`, with this fork as the update source;
-- initializes `admin` on first installation and prints its random password once.
-
-Open `http://<server-address>:7575`, sign in, and enable **Allow SMS to +86** in Settings when needed. The switch is off by default.
-
-### Manual binary installation
-
-Download one matching binary and `SHA256SUMS` from the same Release:
-
-| Platform | Release file |
-| --- | --- |
-| Linux x86-64 | `vocat-linux-amd64` |
-| Linux x86 32-bit | `vocat-linux-386` |
-| Linux ARM64 / AArch64 | `vocat-linux-arm64` |
-| Linux ARMv7 | `vocat-linux-armv7` |
-
-AArch64 uses the ARM64 file in this release. Keep the original filename.
-
-For a complete single-architecture installation, also download [scripts/install.sh](https://github.com/qingchanyo/Vocat-cancels-SMS/blob/v0.3.31-plus86.1/scripts/install.sh) using **Download raw file**. Put all three files in one directory, then run from that directory:
-
-```bash
-printf '%s\n' 'v0.3.31-plus86.1' > VERSION
-```
-
-As root:
-
-```bash
-VOCAT_LOCAL_DIR="$PWD" \
-VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
-bash install.sh
-```
-
-As a normal user:
-
-```bash
-sudo env VOCAT_LOCAL_DIR="$PWD" \
-VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
-bash install.sh
-```
-
-This validates only the selected architecture and installs the same managed service as the full bundle. Do not use the full bundle's wrapper `install.sh` for this three-file method. Match `VERSION` to the downloaded release.
-
-For foreground-only deployment without service installation, follow the [manual executable instructions](docs/INSTALL_PLUS86.md#只运行二进制前台运行不设置开机启动). They cover checksum validation, administrator initialization, and `vocat serve`. Running `vocat` without arguments as root on a TTY opens the management menu.
-
-### Docker
-
-Use this fork's Linux binaries or installation bundle for the release documented here. The upstream `ghcr.io/mengmengcode/vocat` image does not contain this fork's +86 switch and must not be used to install or update this customized version.
-
-### USB SIM readers and QMI utilities
-
-The installer checks these dependencies. For fully manual Debian/Ubuntu deployment, install `pcscd`, `libccid` and `libqmi-utils` and ensure the PC/SC service is running. Other distributions require their corresponding packages; VoWiFi also requires XFRM/IPsec support.
+See [the full installation and upgrade guide](docs/INSTALL_PLUS86.md).
+Upstream Docker images do not contain this custom switch.
 
 ## Configuration
 
@@ -179,9 +99,11 @@ Vocat reads an optional JSON configuration file from `VOCAT_CONFIG`, then applie
 | `VOCAT_ADDR` | `0.0.0.0:7575` | HTTP listen address. |
 | `VOCAT_DATABASE_PATH` | `./data/vocat.db` | SQLite database path. |
 | `VOCAT_SESSION_TTL` | `24h` | Authentication session lifetime. |
-| `VOCAT_SECURE_COOKIES` | `false` | Marks session cookies as secure when HTTPS is used. |
+| `VOCAT_SECURE_COOKIES` | `false` | Optional force-Secure override for all entries; HTTP/HTTPS cookies otherwise adapt automatically. |
 | `VOCAT_SHUTDOWN_TIMEOUT` | `10s` | Graceful shutdown timeout. |
 | `VOCAT_MAX_REQUEST_BODY_BYTES` | `1048576` | Maximum API request body size. |
+| `VOCAT_MCP_ENABLED` | `true` | Serve the MCP endpoint at `/mcp` for AI agents. Set `false` to disable it. |
+| `VOCAT_PROBE_UNKNOWN_USB` | `false` | Opt in to probing unrecognized USB serial devices with AT commands. Probing changes serial settings and clears input; enable only when those ports are dedicated to modems. Verified modem identities are discovered automatically. JSON key: `probe_unknown_usb`. |
 | `VOCAT_REPO` | `MengMengCode/VoCat` | Trusted GitHub repository used by the self-updater, in `owner/name` form. |
 | `GITHUB_TOKEN` | empty | Optional GitHub token for private repositories or higher API limits. |
 
@@ -194,6 +116,213 @@ database once with `vocat bootstrap-admin`; environment variables and JSON
 configuration cannot set or overwrite the administrator username or password.
 
 Do not store Telegram tokens, SMTP passwords, webhook secrets, SIM credentials, or other private data in the repository. Configure them through the application settings or protected environment files.
+
+## Single sign-on (SSO)
+
+VoCat supports Pocket ID through OpenID Connect, GitHub.com OAuth Apps, and
+Generic OAuth2 providers. Select one provider in **Settings → Single sign-on
+(SSO)**. SSO starts disabled and password login remains available. Sign in with
+the local administrator first, save a provider, and explicitly bind an external
+account before enabling SSO. Other external accounts cannot register or become
+administrators, including accounts sharing the bound account's email address.
+
+### Pocket ID
+
+1. Use an HTTPS origin for VoCat, such as `https://vocat.example.com`, and set
+   the HTTPS entry as the public origin. Cookie security is selected automatically for each browser entry; `VOCAT_SECURE_COOKIES=true` is only an optional global force-Secure override. In the SSO settings choose **Pocket ID**. The
+   public origin initially uses the current browser address; edit the visible
+   **VoCat public origin** field if necessary. The compact callback URL and Copy
+   button appear immediately, so the URL can be copied
+   before creating the OIDC client or saving any credentials:
+   `https://vocat.example.com/api/auth/sso/callback`.
+2. In Pocket ID create a separate **Confidential** OIDC client for VoCat. Register
+   the exact callback URL and verify that the intended user or group is allowed
+   to use this client. VoCat and Komari need separate clients and local sessions.
+3. In VoCat enter Pocket ID's exact public `APP_URL` as the Issuer, and enter the
+   Client ID and Client Secret issued for the client created in step 2. The
+   Client ID field includes a reminder of where to find this value.
+   Scopes and PKCE S256 are handled by VoCat.
+   Token authentication is selected from validated Discovery metadata, preferring
+   `client_secret_basic` over `client_secret_post`. Save while SSO remains disabled.
+   Origin edits update the displayed callback immediately; they take effect for
+   authorization after saving.
+4. Check the saved configuration; success displays **Configuration check passed**.
+   Then bind the account. Complete Pocket ID's Passkey login and consent, and
+   confirm the returned binding in VoCat.
+   Configuration checking validates metadata and connectivity; it cannot verify
+   a client secret or user authorization without this login.
+5. Enable SSO and save. Use a private browser window to verify SSO login, return
+   to the requested page, and the first state-changing request.
+
+The settings page shows the bound account and an unbind action. To change the
+external account, unbind it first, then bind the intended account and enable SSO
+again.
+
+The Issuer is matched exactly, including its path and trailing slash. Pocket ID
+login uses the verified ID Token's `issuer + sub`; a UserInfo endpoint or email
+claim is not required. Discovery and its authorization, Token and JWKS endpoints
+must use the configured Issuer's origin. Deployments using `INTERNAL_APP_URL`
+with a different backend origin are not supported in this release. Keep the
+public `APP_URL` as the Issuer. Existing explicitly
+configured authentication methods and scopes are preserved when saving.
+
+### GitHub and Generic OAuth2
+
+For GitHub, create an OAuth App on GitHub.com with the same exact callback URL,
+select **GitHub**, enter its Client ID and Secret, and follow the save, check,
+bind, enable sequence above. Endpoints are fixed to GitHub.com; the default
+scope is `read:user`, and PKCE S256 is required. The binding follows the stable
+GitHub numeric account ID, so changing a login name does not change the account.
+GitHub Enterprise is outside this release's scope.
+
+For Generic OAuth2, supply the authorization, Token, and UserInfo URLs in addition
+to the client credentials. Scopes, the top-level user ID field (default `id`),
+Token authentication and PKCE compatibility options are displayed when Generic
+OAuth2 is selected.
+UserInfo is requested with a Bearer access token. The ID must be a
+nonempty string or an integer; large integer IDs retain their exact value.
+The default Token authentication is `client_secret_post` and PKCE is S256.
+Disable PKCE only for a provider that lacks PKCE support.
+Generic OAuth2 does not perform OIDC ID Token verification.
+
+### Multiple browser entries for SSO
+
+One saved provider and account binding can serve the configured HTTPS public origin and explicit local/private IP entries over HTTP or HTTPS. Register each complete callback URL (`/api/auth/sso/callback`) with the identity provider. Authorization and token exchange use the same callback frozen at flow creation; callbacks on a different entry are rejected. HTTP is accepted only for localhost, loopback and literal private IP addresses, not arbitrary public HTTP hosts.
+
+IPv6 callback hosts use the browser's compressed spelling, including hexadecimal IPv4-mapped addresses. Register the callback shown in settings with the identity provider. Existing configurations using an expanded IPv6 spelling are recognized automatically, but the provider must accept the normalized callback URL.
+
+Direct TLS, the configured HTTPS public origin behind a proxy, and trusted `X-Forwarded-Proto` select Secure cookies automatically. Untrusted forwarded headers are ignored. Proxies must preserve Host. Password sessions use their request transport, the explicit override, and same-authority HTTPS Origin/Referer hints that can only upgrade Cookie protection. These browser hints do not authorize requests, change network access policy, or select callback destinations.
+
+A session persists its Secure-cookie requirement at sign-in and can only upgrade it on later HTTPS requests, including when a missing or stale CSRF cookie must be replaced without scheme hints. Existing sessions keep working after the additive database migration; their previous transport cannot be inferred, so HTTPS users with an existing session should sign in again or make a refresh with a recognized HTTPS signal.
+
+Saving or disabling SSO does not change password-client Cookie behavior. A proxy that removes all browser and transport scheme information must explicitly provide a trusted HTTPS signal. The configured-origin fallback is limited to SSO sign-in and SSO-session CSRF refreshes. Separate LAN HTTP entries remain usable without a process restart or configuration switch; remove a legacy force-Secure override when using both protocols. HTTP credentials travel without transport encryption.
+
+### Network, credentials and sessions
+
+VoCat's existing source-network policy also applies to SSO routes. Configuring
+SSO does not make an installation publicly accessible. The browser must reach
+VoCat and the authorization endpoint; the VoCat process must reach Discovery,
+Token and JWKS/UserInfo endpoints with trusted TLS certificates. Saving the exact
+Pocket ID HTTPS Issuer or Generic endpoint URLs approves
+those addresses for HTTPS connections, including RFC1918/IPv6 ULA private
+addresses. GitHub's fixed endpoints remain restricted to public addresses.
+
+For a Generic provider's internal HTTP service, explicitly enter its full HTTP URL
+in the Token/UserInfo field.
+Every DNS candidate and actual connection for these HTTP destinations must be a
+permitted private address. Pocket ID's Discovery cannot approve another origin;
+its endpoints must use the configured Issuer's origin. The Issuer, Discovery fetch
+URL and browser authorization endpoint always require HTTPS. Loopback, link-local,
+cloud metadata and other special-use destinations remain blocked for IdP
+connections. Install private CA certificates in the host/container trust store;
+there is no TLS verification bypass option. The browser's localhost or HTTPS
+origin for VoCat is independent of these IdP connection permissions.
+
+The supplied Compose deployment uses host networking. Verify DNS, routing and CA
+trust from the actual container; do not assume bridge-network service names are
+available. Reverse proxies must preserve the configured public origin. VoCat
+does not derive callback URLs from forwarded host headers. Root-path deployment
+is required. For local Vite development, use one consistent loopback origin,
+such as `http://127.0.0.1:5173`, for the public origin and callback registration;
+IdP transport exceptions belong only in test fixtures.
+
+Session and CSRF cookies retain `SameSite=Strict`; short-lived authorization
+cookies use `SameSite=Lax` for top-level GET callbacks. Saving any SSO
+configuration, including disabling it or rotating the secret, revokes all SSO
+sessions. Unbinding an account revokes that binding's SSO sessions.
+Password sessions and API tokens survive those actions. Changing the local
+administrator's password revokes all sessions and API tokens, cancels in-flight
+authorizations, and preserves the external binding. The UI requests sign-in
+again when a successful operation revokes the current SSO session.
+
+Leave the secret input empty to preserve an existing secret, or enter a new
+secret to replace it. The settings page does not offer a secret-clearing control.
+Changing the provider, client
+ID, Issuer, or Generic identity endpoints/ID field requires a new identity
+namespace, new credentials, and a new binding. Existing bindings require explicit
+reset confirmation. To change the bound account, unbind it and then create a new
+binding. Client secrets are held only on the server in the protected SQLite
+database; the sensitive-setting flag redacts responses and does not encrypt the
+database. Third-party tokens are not persisted or returned to the browser.
+
+Signing out ends only the current VoCat session. Disabling an IdP account or
+signing out of Pocket ID does not immediately revoke an existing VoCat session;
+it expires according to `VOCAT_SESSION_TTL`, or can be revoked by disabling SSO
+or unbinding in VoCat. The public capabilities endpoint is
+`GET /api/auth/providers`. SSO settings and binding APIs require a browser
+session and CSRF for writes; Bearer tokens cannot manage them. Configuration
+revision conflicts return `409 sso_config_changed`; changed identity sources
+return `409 sso_rebind_required`.
+
+### Upgrade and rollback
+
+SSO adds SQLite schema version 29. Upgrades preserve the existing administrator,
+sessions, API tokens and device data; SSO remains disabled until configured.
+Before upgrading, record the old binary or image digest and back up configuration,
+CA material and the complete persistent data directory while VoCat is stopped,
+or use SQLite's backup API/`.backup` to obtain a consistent live snapshot. Copying
+only a running WAL-mode database file is not a reliable backup.
+
+Disable SSO in the new version to recover from provider problems while keeping
+password login and current business data. Returning to a schema-28 binary
+requires stopping VoCat and restoring the matching pre-upgrade data and
+configuration snapshot. Merely reverting the container image or lowering
+`PRAGMA user_version` cannot downgrade the database. Restore into a separate
+directory/volume where possible and retain the newer database for investigation.
+Restoring a snapshot loses messages and task changes recorded after that backup.
+For Docker, update by pulling the image and recreating the container.
+
+Before a production release, complete the real Pocket ID Passkey/access-policy
+test and an upgrade/rollback rehearsal for that deployment.
+
+## API tokens and MCP
+
+Non-browser clients authenticate against the same `/api/...` endpoints with
+a bearer token instead of the browser's session cookie and CSRF flow:
+
+```bash
+vocat token create --read-only --ttl 720h ci-runner   # prints the token once
+curl -H "Authorization: Bearer vcat_..." http://127.0.0.1:7575/api/devices
+```
+
+`vocat token list` and `vocat token revoke <name>` manage the inventory.
+Tokens act with administrator privileges; a `--read-only` token may only
+issue `GET` requests (one documented exception: reading an SMS thread marks
+it read locally — the rule is "no hardware or network mutations"). Rotating
+the administrator password revokes every token. Create tokens after the
+first `bootstrap-admin`. Remote bearer clients also need a network access
+policy that admits their source address; the default `internal` mode only
+serves private networks.
+
+By default (`VOCAT_MCP_ENABLED=false` to disable), the same service
+exposes an MCP (Model Context Protocol) endpoint for AI agents at `http://<host>:7575/mcp` using
+the Streamable HTTP transport and bearer-token authentication. Tools cover
+device status, SMS threads and guarded sending, eSIM profile listing and
+switching, and WiFi Calling status/reconnect; sensitive operations (raw AT,
+eSIM download/delete, SIM PIN, network selection, system update) are not
+exposed, and tool output never includes IMSI, SIM PIN, or activation codes.
+A read-only token receives a tool list without the write tools. SMS sending
+follows the same blocked-destination policy and global hourly limit as the
+web UI and sends over the cellular AT path (the web UI's IMS-preferred
+routing when WiFi Calling is enabled stays web-side, and messages sent
+through MCP are not yet written to the web conversation history).
+
+Client configuration (Claude Code as the example):
+
+```json
+{
+  "mcpServers": {
+    "vocat": {
+      "type": "http",
+      "url": "http://192.168.1.10:7575/mcp",
+      "headers": { "Authorization": "Bearer vcat_..." }
+    }
+  }
+}
+```
+
+See [docs/API_MCP_DEVELOPMENT_PLAN.md](docs/API_MCP_DEVELOPMENT_PLAN.md) for
+the design record.
 
 ## Telegram bot
 
@@ -218,11 +347,14 @@ USSI dialog handling follows [3GPP TS 24.390](https://www.etsi.org/deliver/etsi_
 
 ## Updating
 
-Download a new release from **this private repository**, extract it, and rerun `bash install.sh` (or `sudo bash install.sh`). For single-architecture installations, replace the binary, checksums, installer and `VERSION` together, then rerun the local installation command above. Existing credentials and data are retained; back up important data before updating. Use `--force` if reinstalling the same version is required.
+Download the next custom installation bundle from this repository, extract it
+and run `bash install.sh`. The local installer selects
+`qingchanyo/Vocat-cancels-SMS` as the update repository. Private releases require
+GitHub access; the bundled installer does not need a GitHub token on the host.
 
-The installer sets `VOCAT_REPO=qingchanyo/Vocat-cancels-SMS` but does not store a GitHub token. Built-in online updates against private repositories require separate authentication; this guide uses local installation files. Do not run upstream update commands or pull the upstream Docker image, which would replace this customized build.
-
-After script installation, check `vocat version` and `systemctl status vocat --no-pager` (OpenWrt: `/etc/init.d/vocat status`). See the [Chinese guide](docs/INSTALL_PLUS86.md) for logs and service management. Actual modem/carrier SMS delivery has not been tested on your device.
+Installing an official upstream executable replaces the custom SMS switch.
+The old v0.3.31 executable cannot open the newer database; a downgrade requires
+a matching pre-upgrade database backup.
 
 ## Development
 
@@ -262,9 +394,6 @@ go build -trimpath -ldflags "-s -w" -o vocat ./cmd/vocat
 ```
 
 ## Release automation
-
-This fork uses **Installable private release** in Actions to test, build and publish installation bundles. Run it manually with a new `v0.3.31-plus86.N` version. The following describes the retained upstream workflows, not a confirmed Docker image release for this fork.
-
 
 Pushing a version tag starts two GitHub Actions workflows:
 

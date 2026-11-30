@@ -1,5 +1,3 @@
-> **+86 短信开关定制版：** [下载安装包](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) · [独立安装教程](INSTALL_PLUS86.md)。以下安装和更新说明已适配本私有仓库。
-
 <p align="center">
   <img src="../web/public/favicon.svg" width="96" alt="Vocat">
 </p>
@@ -26,7 +24,7 @@
 
 [English](../README.md) | [العربية](README.ar.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [Español](README.es.md) | [日本語](README.ja.md)
 
-Vocat 是一款面向 Quectel EC20/EC25 系列蜂窝模组的开源 Web 控制面板与工程工具套件。它在一个自包含的服务中整合了模组发现、实时射频状态、AT 与 USSD 终端、短信、WiFi Calling（WiFi 通话）、eSIM 管理、网络选择、代理路由、通知、审计日志以及发布自动化。
+Vocat 是一款面向 Quectel EC20/EC25 系列与中移物联 ML307 系列蜂窝模组的开源 Web 控制面板与工程工具套件。它在一个自包含的服务中整合了模组发现、实时射频状态、AT 与 USSD 终端、短信、WiFi Calling（WiFi 通话）、eSIM 管理、网络选择、代理路由、通知、审计日志以及发布自动化。
 
 后端使用 Go 编写，界面采用 React 与 TypeScript 构建，生产环境前端被嵌入进 Go 二进制中。单个可执行文件即包含完整的 Web 应用，并使用 SQLite 进行持久化存储。
 
@@ -40,7 +38,7 @@ Vocat 是一款面向 Quectel EC20/EC25 系列蜂窝模组的开源 Web 控制�
 | 领域 | Vocat 提供的能力 |
 | --- | --- |
 | 设备管理 | 自动串口/USB 发现、多模组支持、设备友好名称、概览实时刷新、模组重启、飞行模式以及 USB 网卡模式控制。 |
-| 射频与网络 | 注册状态、运营商、信号指标、RSRP/RSRQ/SINR、网络模式、频段、信道、运营商扫描以及自动/手动选网。 |
+| 射频与网络 | 注册状态、运营商、信号指标、RSRP/RSRQ/SINR、网络模式、频段、信道、运营商扫描、自动/手动选网，以及 LTE 小区查询与单小区锁定/解锁（EARFCN/PCI）。 |
 | AT 与 USSD | 交互式 AT 终端、命令历史、原始模组响应、USSD 发起/继续/取消流程以及清晰的模组错误上报。 |
 | 短信 | 蜂窝与 IMS 短信直接发送、入站同步、分段短信处理、送达报告、会话历史、未读状态、时间戳以及逐条消息的送达状态。 |
 | WiFi Calling | IKEv2/ePDG 隧道建立、EAP-AKA 鉴权、IMS 注册、IMS 短信、重连控制、状态诊断以及按设备路由。 |
@@ -49,168 +47,44 @@ Vocat 是一款面向 Quectel EC20/EC25 系列蜂窝模组的开源 Web 控制�
 | 代理路由 | 上游 SOCKS 路由、设备绑定、国家规则、TCP 可达性检查以及面向 WiFi Calling 数据路径的 UDP Associate 检查。 |
 | 通知 | 通过 Telegram、Bark、邮件、Pushplus 以及签名 Webhook 转发新入站短信，每条短信单独推送。 |
 | Telegram 机器人 | 设备状态、已安装配置文件列表与切换、WiFi Calling 控制以及短信发送。敏感操作需要管理员确认。 |
-| 运维 | 鉴权、CSRF 防护、访问策略、审计事件、实时日志、日志留存、健康检查、响应式布局、深色模式以及中英文应用界面。 |
+| 运维 | 密码与 SSO 鉴权（Pocket ID、GitHub、Generic OAuth2）、CSRF 防护、访问策略、审计事件、实时日志、日志留存、健康检查、响应式布局、深色模式以及中英文应用界面。 |
 | 分发 | 静态 Linux 二进制、systemd 安装脚本、带 SHA-256 校验的自更新、Docker 镜像、GHCR 发布以及 GitHub Actions 发布构建。 |
 
 ## 支持的硬件
 
-Vocat 面向基于高通芯片、并暴露兼容 AT、QMI、串口与 USB 网络接口的 Quectel 模组，包括：
+Vocat 面向基于高通芯片的 Quectel 模组与中移物联 ML307 系列模组，这些模组需暴露兼容的 AT、QMI、串口与 USB 网络接口，包括：
 
 - Quectel EC20
 - Quectel EC25
 - Quectel EG25 系列
 - 兼容的 EG600 及相关模组
+- 中移物联 ML307 系列（例如 ML307A-E5，及各 OEM 变体）
 
 可用功能取决于模组固件、USB 复合设备配置、SIM/eSIM 能力、主机驱动、无线网络以及运营商配置。
 
 ## 安装
 
-本仓库是基于 VoCat v0.3.31 的 **+86 短信开关定制版**。下面沿用原作者的“脚本安装 / 手动二进制安装”格式，下载源均为本仓库。
+本仓库是基于官方 **v0.4.3** 的 **+86 短信开关 / Red Pocket E911 定制版**。
+保留上游功能与已有 Red Pocket GSMA 地址登记流程，读取旧定制版保存的短信开关。
 
-**私有仓库下载准备：**先在浏览器登录有权限的 GitHub 账号，再打开 [Releases](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest)。展开 **Assets** 下载文件并传到 Linux 设备。匿名 `curl` / `wget` 无法下载私有资产；本教程使用登录下载后的本地文件，不需要在设备上填写 GitHub Token。`Source code` 是源码，不是安装包。
-
-### Linux 脚本安装
-
-下载 `vocat-v0.3.31-plus86.1-linux-all.tar.gz`。安装包包含所有受支持架构的程序、网页和安装脚本，不需要编译。
-
-在压缩包所在目录解压：
+登录有仓库权限的 GitHub 账号，在
+[Releases](https://github.com/qingchanyo/Vocat-cancels-SMS/releases/latest) 的 Assets
+下载 `vocat-v0.4.3-plus86-e911.1-linux-arm64.tar.gz`，传到 410 后以 root 执行：
 
 ```bash
-tar -xzf vocat-v0.3.31-plus86.1-linux-all.tar.gz
+tar -xzf vocat-v0.4.3-plus86-e911.1-linux-arm64.tar.gz
 cd vocat-install
-```
-
-已是 root（包括通常没有 `sudo` 的 OpenWrt/Kwrt）：
-
-```bash
 bash install.sh
 ```
 
-普通 Linux 用户且系统装有 sudo：
+安装包已包含网页、程序和脚本，不在 410 上编译，也不需要先安装官方原版。
+可以覆盖当前官方 v0.4.3，继续使用现有管理员、配置、短信及数据库。
 
-```bash
-sudo bash install.sh
-```
+到 **设置 → 允许向 +86 发送短信** 开启开关；E911 入口在对应设备详情中。
+本仓库为私有仓库，匿名 curl/wget 无法下载资产；使用浏览器登录下载后安装。
+其他架构可选择 `linux-all.tar.gz` 通用包。
 
-检查 VoWiFi/XFRM 环境，不安装 VoCat 程序（仍可能安装系统依赖、启动 PC/SC 服务）：
-
-```bash
-bash install.sh --check-env
-```
-
-安装指定版本：先下载该版本的安装包并解压，再执行与包内版本一致的版本号：
-
-```bash
-bash install.sh 0.3.31-plus86.1
-```
-
-指定版本不会把当前安装包转换为其他版本。后续版本的文件名、版本号以相应 Release 为准。
-
-VoWiFi IMS 需要 Linux XFRM/IPsec。OpenWrt/Kwrt 上脚本会尝试从当前固件的软件源安装匹配的内核组件；缺少匹配组件时，应使用包含所需组件的固件。若只使用蜂窝短信、数据等非 VoWiFi 功能，可跳过该检查：
-
-```bash
-bash install.sh --skip-vowifi-check
-```
-
-以上检查和指定版本命令均以 root 为例；普通用户在 `bash` 前加 `sudo`。
-Linux 设备需要 Bash、tar、sha256sum；系统依赖安装可能需要联网。这不是 Android APK 或 Windows 安装程序。
-
-安装程序会：
-
-- 检测 `amd64`、`386`、`arm64/aarch64` 或 `armv7`，选择本地对应程序；
-- 对照 `SHA256SUMS` 校验文件，并检查程序能否运行；
-- 检查/安装 QMI、PC/SC 与 VoWiFi 所需的系统依赖；
-- 将程序安装到 `/opt/vocat/bin/vocat`，数据保存到 `/opt/vocat/data/vocat.db`；
-- 设置 systemd 或 OpenWrt/procd 服务、开机启动及 `/usr/local/bin/vocat` 命令；
-- 将运行配置保存到 `/etc/vocat/env`，更新源设为本仓库；
-- 首次安装时初始化 `admin`，在终端显示一次随机初始密码；已有账号不会重置。
-
-安装完成后打开：
-
-```text
-http://<设备IP>:7575
-```
-
-使用 `admin` 和终端显示的初始密码登录，在设备页面配置模组及 WiFi Calling，然后到 **设置 → 允许向 +86 发送短信** 打开开关。开关默认关闭，保存后生效，之后可随时关闭。
-
-### 手动二进制安装
-
-只下载所需架构的程序和同一个 Release 中的 `SHA256SUMS`：
-
-| 平台 | 发布文件 |
-| --- | --- |
-| Linux x86-64 | `vocat-linux-amd64` |
-| Linux x86 32 位 | `vocat-linux-386` |
-| Linux ARM64 / AArch64 | `vocat-linux-arm64` |
-| Linux ARMv7 | `vocat-linux-armv7` |
-
-本 Release 的 AArch64 与 ARM64 共用 `vocat-linux-arm64`，没有单独的 `vocat-linux-aarch64` 文件。可用 `uname -m` 查看内核架构，用 `getconf LONG_BIT` 查看用户空间位数；64 位内核上的 32 位用户空间由脚本选择相应的 32 位程序。保留下载文件的原始名称。
-
-#### 单架构程序 + 安装脚本（包含开机启动）
-
-再下载同版本的 [scripts/install.sh](https://github.com/qingchanyo/Vocat-cancels-SMS/blob/v0.3.31-plus86.1/scripts/install.sh)：在 GitHub 文件页面点击 **Download raw file**，保存为 `install.sh`。不要保存网页 HTML，也不要使用通用压缩包里的同名包装脚本。
-
-把 `install.sh`、`SHA256SUMS` 和一个对应架构的 `vocat-linux-*` 文件放到同一个目录，在该目录执行：
-
-```bash
-printf '%s\n' 'v0.3.31-plus86.1' > VERSION
-```
-
-root 用户：
-
-```bash
-VOCAT_LOCAL_DIR="$PWD" \
-VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
-bash install.sh
-```
-
-普通用户：
-
-```bash
-sudo env VOCAT_LOCAL_DIR="$PWD" \
-VOCAT_REPO="qingchanyo/Vocat-cancels-SMS" \
-bash install.sh
-```
-
-该方式与通用安装包使用同一个底层安装流程：校验程序、初始化账号、安装服务并启动。只需一个架构的文件；`SHA256SUMS` 里列出的其他架构无需下载。此处生成的 `VERSION` 必须与下载的 Release 相同。
-
-#### 只运行二进制（前台运行，不设置开机启动）
-
-与原作者的手动方式相同，以下示例用于全新安装，要求系统依赖已就绪。已有服务请使用上面的脚本升级，不要同时启动第二个进程。
-
-以 root 在 Bash 中执行以下代码；普通用户先用 `sudo -i` 切换为 root，再进入下载文件所在目录。示例为 ARM64，其他架构修改 `VOCAT_ASSET`：
-
-```bash
-(
-  set -e
-  VOCAT_ASSET=vocat-linux-arm64
-  awk -v asset="$VOCAT_ASSET" '$2 == asset || $2 == ("*" asset)' SHA256SUMS > selected.sha256
-  test -s selected.sha256
-  sha256sum -c selected.sha256
-  chmod 0755 "$VOCAT_ASSET"
-  "./$VOCAT_ASSET" version
-  install -d -m 0755 /opt/vocat/bin /opt/vocat/data
-  install -m 0755 "$VOCAT_ASSET" /opt/vocat/bin/vocat
-  cd /opt/vocat
-  read -rsp "设置 admin 密码: " VOCAT_BOOTSTRAP_PASSWORD
-  printf '\n'
-  printf '%s\n' "$VOCAT_BOOTSTRAP_PASSWORD" | /opt/vocat/bin/vocat bootstrap-admin
-  unset VOCAT_BOOTSTRAP_PASSWORD
-  env VOCAT_DATABASE_PATH=/opt/vocat/data/vocat.db \
-    VOCAT_REPO=qingchanyo/Vocat-cancels-SMS \
-    /opt/vocat/bin/vocat serve
-)
-```
-
-此方式的密码是你输入的密码。程序在当前终端前台运行，`Ctrl+C` 会停止，SSH 断开也可能停止；没有开机启动和自动重启。请用 `vocat serve` 启动服务：root 在交互终端直接运行无参数的 `vocat` 会进入管理菜单。
-
-### Docker
-
-本教程对应的定制版 Release 提供 Linux 二进制和安装包，请使用上面的方式部署。上游 `ghcr.io/mengmengcode/vocat` 镜像属于原版，不包含本仓库新增的 +86 开关；不要将它作为此定制版的安装或更新来源。
-
-### USB SIM 读卡器与 QMI 工具
-
-脚本会检查并在支持的系统上安装相关依赖。完全手动部署时，Debian/Ubuntu 可用 `apt install pcscd libccid libqmi-utils`，并确保 PC/SC 服务正常运行。其他发行版使用其对应软件源中的 PC/SC、CCID、QMI 工具；VoWiFi 还需要内核具备 XFRM/IPsec 支持。
+[完整安装及更新教程](INSTALL_PLUS86.md)。上游 Docker 镜像不包含此开关。
 
 ## 配置
 
@@ -221,9 +95,11 @@ Vocat 先从 `VOCAT_CONFIG` 读取可选的 JSON 配置文件，再应用 `VOCAT
 | `VOCAT_ADDR` | `0.0.0.0:7575` | HTTP 监听地址。 |
 | `VOCAT_DATABASE_PATH` | `./data/vocat.db` | SQLite 数据库路径。 |
 | `VOCAT_SESSION_TTL` | `24h` | 鉴权会话有效期。 |
-| `VOCAT_SECURE_COOKIES` | `false` | 在使用 HTTPS 时将会话 Cookie 标记为安全。 |
+| `VOCAT_SECURE_COOKIES` | `false` | 可选：强制所有入口使用安全 Cookie；默认按 HTTP/HTTPS 入口自动适配。 |
 | `VOCAT_SHUTDOWN_TIMEOUT` | `10s` | 优雅关闭超时时间。 |
 | `VOCAT_MAX_REQUEST_BODY_BYTES` | `1048576` | API 请求体最大字节数。 |
+| `VOCAT_MCP_ENABLED` | `true` | 在 `/mcp` 提供面向 AI Agent 的 MCP 端点。设为 `false` 可禁用。 |
+| `VOCAT_PROBE_UNKNOWN_USB` | `false` | 允许使用 AT 命令探测未识别的 USB 串口设备。探测会更改串口设置并清空输入缓存；仅当这些端口专用于模组时再启用。已验证的模组身份会自动被发现。JSON 键名：`probe_unknown_usb`。 |
 | `VOCAT_REPO` | `MengMengCode/VoCat` | 自更新器使用的受信任 GitHub 仓库，格式为 `owner/name`。 |
 | `GITHUB_TOKEN` | 空 | 可选的 GitHub token，用于私有仓库或更高的 API 限额。 |
 
@@ -232,6 +108,149 @@ Vocat 先从 `VOCAT_CONFIG` 读取可选的 JSON 配置文件，再应用 `VOCAT
 管理员凭据仅存储在 SQLite 中。使用 `vocat bootstrap-admin` 对空数据库执行一次初始化；环境变量和 JSON 配置不能设置或覆盖管理员用户名或密码。
 
 请勿将 Telegram token、SMTP 密码、Webhook 密钥、SIM 凭据或其他私密数据存放在仓库中。请通过应用设置或受保护的环境文件来配置它们。
+
+## 单点登录（SSO）
+
+VoCat 支持 Pocket ID（OpenID Connect）、GitHub.com OAuth App 和 Generic OAuth2，
+在**设置 → 单点登录（SSO）**中选择其中一个身份提供方。SSO 默认关闭，密码登录始终可用。
+先使用本地管理员登录、保存配置并主动绑定外部账号，再启用 SSO。
+未绑定的外部用户不能注册或获得管理员权限；相同邮箱也不会自动合并账号。
+
+### 配置 Pocket ID
+
+1. 为 VoCat 配置 HTTPS 根路径入口，例如 `https://vocat.example.com`，并设置
+   HTTPS 公开地址。Cookie 会按访问入口自动适配，无需设置 `VOCAT_SECURE_COOKIES`；该环境变量只用于强制所有入口使用安全 Cookie。在 SSO 设置选择 **Pocket ID**，公开入口初始使用当前
+   浏览器访问地址，需要调整时直接编辑**VoCat 公开地址**。页面立即显示紧凑的回调 URL 和复制按钮，
+   无需先保存或填写客户端凭据：
+   `https://vocat.example.com/api/auth/sso/callback`。
+2. 在 Pocket ID 为 VoCat 单独创建 **Confidential** OIDC Client，登记精确回调地址，
+   并确认目标用户或用户组获准使用该客户端。VoCat 与 Komari 应分别注册客户端，
+   各自签发本地会话。
+3. 在 VoCat 填写 Pocket ID 精确的公开 `APP_URL` 作为 Issuer，并填入新客户端的
+   Client ID 和 Client Secret。Client ID 字段提示为“填写身份服务中为 VoCat 创建的客户端 ID”。
+   Scopes 和 PKCE S256 由程序处理，Token 客户端认证根据
+   已验证的 Discovery 自动选择，优先 Basic，其次 Post。保持 SSO 关闭并保存。
+   修改访问地址会立即更新显示的回调地址，保存后用于实际授权。
+4. 检查已保存的配置，成功时显示“配置检查通过”。然后发起账号绑定，完成 Pocket ID Passkey 登录和授权，
+   返回 VoCat 确认绑定状态。配置检查仅验证元数据、结构和可达性；真实绑定前不能
+   据此认定 Client Secret 正确或用户获准访问。
+5. 启用并保存 SSO，在隐身窗口验证登录、原页面恢复及登录后的第一次写操作。
+
+设置页显示已绑定账号和解绑操作。更换外部账号时，先解绑，再绑定目标账号并重新启用 SSO。
+
+Issuer 按发布值精确匹配，包括路径和尾斜杠。Pocket ID 使用经过验证的 ID Token 的
+`issuer + sub` 关联账号，不依赖 UserInfo 端点或邮箱。Discovery、授权、Token 和 JWKS
+端点必须与配置的 Issuer 同 origin；首期不支持通过 `INTERNAL_APP_URL` 发布不同 origin
+的分离后端。Issuer 仍填写公开 `APP_URL`。已保存的显式客户端认证方式和 Scopes 会继续保留。
+
+### GitHub 和 Generic OAuth2
+
+GitHub：在 GitHub.com 新建 OAuth App，登记相同的精确回调地址；在 VoCat 选择
+**GitHub**，填写 Client ID 和 Secret，依次保存、检查、绑定、启用。
+端点固定为 GitHub.com，默认 scope 为 `read:user`，强制使用 PKCE S256。
+绑定使用稳定数值账号 ID，修改 GitHub 用户名不会更换绑定身份。首期不支持 GitHub Enterprise。
+
+Generic OAuth2：除客户端凭据外，还需填写授权、Token、UserInfo URL。Scopes、顶层
+用户 ID 字段名（默认 `id`）、Token 认证和 PKCE 兼容选项在选择 Generic 时直接显示。
+UserInfo 通过 Bearer access token 请求；用户 ID
+必须为非空字符串或整数，大整数保留精确值。默认 Token 认证为 `client_secret_post`，
+默认 PKCE 为 S256。只有确实不支持 PKCE 的旧服务才使用关闭选项。
+Generic OAuth2 不提供 OIDC ID Token 验证。
+
+### 同时使用域名和内网 IP 登录
+
+同一份身份服务配置和账号绑定可用于已配置的 HTTPS 公开入口，以及 localhost、loopback 和明确的私网 IP 入口。请在身份服务登记每个入口的完整回调 URL（路径为 `/api/auth/sso/callback`）。程序按当前入口生成授权回调地址，并在 Token 交换时使用同一个地址；跨入口提交回调会被拒绝。普通公网 HTTP 地址仍不被允许。
+
+IPv6 回调地址采用浏览器压缩后的写法，IPv4 映射 IPv6 地址也使用十六进制形式。请在身份服务中登记设置页面显示的回调地址。已有的展开形式配置会自动识别，但身份服务必须允许规范化后的回调地址。
+
+直接 TLS、已配置的 HTTPS 反代入口或可信的 `X-Forwarded-Proto` 会自动启用安全 Cookie；未受信任的转发头不会参与判断，反代应保留 Host。密码会话依据请求传输方式、显式强制设置以及同源 HTTPS Origin/Referer 信息选择 Cookie 属性；浏览器信息只可加强 Cookie 保护，不参与鉴权、网络访问控制或回调地址选择。
+
+会话在登录时保存安全 Cookie 要求，之后识别到 HTTPS 时只会加强保护；即使 CSRF Cookie 丢失或失效、刷新请求又没有协议提示，补发时也会保留这个要求。数据库升级会保留已有会话；旧会话无法反推出此前的传输协议，HTTPS 用户重新登录一次或进行一次带有可识别 HTTPS 信息的刷新后，即可保存该要求。
+
+保存或关闭 SSO 不会改变密码客户端的行为。若代理剥除全部浏览器与传输协议信息，需要显式提供可信 HTTPS 标识。公开地址的推断仅用于 SSO 登录和 SSO 会话的 CSRF 刷新。独立的内网 HTTP 入口无需切换配置或重启。混合使用两种协议时请移除旧的全局 `VOCAT_SECURE_COOKIES=true` 强制设置。HTTP 入口的登录凭据会以明文传输。
+
+### 网络、凭据与会话
+
+SSO 路由继续受现有来源网络策略限制，启用 SSO 不会将内网入口自动开放到公网。
+浏览器须能访问 VoCat 和授权页，VoCat 进程须能访问 Discovery、Token 和 JWKS/UserInfo
+端点并信任其 TLS 证书。管理员保存的 Pocket ID HTTPS Issuer 或 Generic 各端点 URL
+即为精确 origin 许可，可连接 RFC1918/IPv6 ULA 私网 HTTPS 服务；
+GitHub 固定端点仍仅允许公网地址。
+
+Generic 的内部服务需要 HTTP 时，在 Token/UserInfo 字段显式填写完整 HTTP URL。
+每次 DNS 解析的所有候选和实际拨号地址都必须为获许可的私网。
+Pocket ID 的 Discovery 不会自动批准其他 origin，其端点必须与配置的 Issuer 同 origin。
+Issuer、Discovery 获取地址与浏览器授权页始终要求 HTTPS。IdP 连接继续拒绝 loopback、
+link-local、云元数据和其他特殊用途地址。私有 CA 应安装到主机或容器的受控信任库，
+不提供跳过 TLS 验证的开关。VoCat 自身使用 localhost 或 HTTPS 入口，与这些 IdP 出站
+许可相互独立。
+
+当前 Compose 使用 host network，应在实际容器内验证 DNS、路由和 CA，不假定桥接网络
+service name 可用。公开域名反代入口应与已保存的公开 origin 一致；同时允许显式私网 IP 入口，
+不从任意转发 Host 头推导回调地址。首期只支持根路径部署。本地 Vite 开发时统一使用一个 loopback origin，例如
+`http://127.0.0.1:5173`，并在身份平台登记同一回调地址；IdP 出站网络例外仅用于测试 fixture。
+
+主 Session 和 CSRF Cookie 保持 `SameSite=Strict`，短期授权 Cookie 使用
+`SameSite=Lax` 以支持顶层 GET 跨站回调。任何成功的 SSO 配置保存，包括停用或轮换密钥，
+都会撤销已有 SSO 会话；解绑会撤销旧绑定的 SSO 会话。这些操作保留密码会话和
+API Token。修改本地管理员密码会撤销全部 Session 和 API Token、取消在途授权，并保留
+外部绑定。当前 SSO 会话被成功操作撤销时，界面会提示重新登录。
+
+密钥输入留空代表保留旧值，输入新密钥可替换原值；设置页不提供清除已保存密钥的控件。
+更换 Provider、Client ID、Issuer，或 Generic 的身份端点/ID 字段时，会切换身份命名空间，
+需要重新填写凭据并绑定；已有绑定时必须明确确认清除。更换绑定账号应先解绑，再重新绑定。
+Client Secret 仅保存在服务器受权限保护的 SQLite 中；Sensitive 标志用于接口脱敏，
+不代表数据库加密。第三方 Token 不持久化，也不返回浏览器。
+
+普通退出仅结束当前 VoCat 会话。在 IdP 停用用户或退出 Pocket ID，不会立即撤销既有
+VoCat 会话；它会按 `VOCAT_SESSION_TTL` 到期，也可在 VoCat 停用 SSO 或解绑以立即撤销。
+公开登录能力接口为 `GET /api/auth/providers`；SSO 设置和绑定管理仅接受浏览器 Session，
+写操作还要求 CSRF，Bearer 不可管理这些凭据。版本冲突返回 `409 sso_config_changed`，
+身份源变更需确认时返回 `409 sso_rebind_required`。
+
+### 升级与回滚
+
+SSO 增加 SQLite schema 29。升级保留原管理员、Session、API Token 和设备业务数据，
+且不会自动启用 SSO。升级前记录旧二进制版本或镜像 digest、配置和 CA，并在停服务后
+备份完整持久化目录；在线备份应使用 SQLite backup API 或 `.backup`。
+WAL 模式下不能只裸拷贝正在运行的 `.db` 文件作为可靠备份。
+
+配置故障时优先在新版中关闭 SSO，继续使用密码登录并保留当前业务数据。
+回退到只支持 schema 28 的旧程序时，必须停服务并恢复匹配的升级前数据与配置快照。
+仅回退镜像或手工降低 `PRAGMA user_version` 无法降级数据库。建议将旧快照恢复到独立
+目录/卷后切换，并保留新库排查；恢复快照会失去备份后收到的短信和任务变更。
+Docker 通过拉取镜像并重建容器升级。
+
+生产发布前，应在实际部署完成 Pocket ID Passkey/访问策略联调和升级、回滚演练。
+
+## API Token 与 MCP
+
+非浏览器客户端可以使用 Bearer Token 向相同的 `/api/...` 端点进行身份验证，无需使用浏览器的会话 Cookie 和 CSRF 流程：
+
+```bash
+vocat token create --read-only --ttl 720h ci-runner   # 仅打印一次 Token
+curl -H "Authorization: Bearer vcat_..." http://127.0.0.1:7575/api/devices
+```
+
+`vocat token list` 和 `vocat token revoke <name>` 用于管理 Token 清单。Token 拥有管理员权限；`--read-only` Token 只能发起 `GET` 请求（一个经文档记录的特例：读取短信会话会将其在本地标记为已读——规则是“不产生硬件或网络变更”）。轮换管理员密码会撤销所有 Token。请在首次执行 `bootstrap-admin` 后创建 Token。远程 Bearer 客户端还需要其来源地址在网络访问策略许可范围内；默认的 `internal` 模式仅允许私有网络。
+
+默认情况下（设置 `VOCAT_MCP_ENABLED=false` 可禁用），同一服务会在 `http://<host>:7575/mcp` 为 AI Agent 暴露一个基于 Streamable HTTP 传输和 Bearer Token 认证的 MCP（Model Context Protocol）端点。提供的工具涵盖设备状态、短信会话及受保护的发送、eSIM 配置文件列表与切换，以及 WiFi Calling 状态/重连；敏感操作（原始 AT、eSIM 下载/删除、SIM PIN、网络选择、系统更新）未暴露，且工具输出中绝不包含 IMSI、SIM PIN 或激活码。只读 Token 获取的工具列表中不包含写操作工具。短信发送遵循与 Web 界面相同的受阻目的地策略和全局每小时限额，并走蜂窝 AT 路径发送（Web 界面在启用 WiFi Calling 时的 IMS 优先路由仍保留在 Web 端，且通过 MCP 发送的短信暂未写入 Web 会话历史）。
+
+客户端配置示例（以 Claude Code 为例）：
+
+```json
+{
+  "mcpServers": {
+    "vocat": {
+      "type": "http",
+      "url": "http://192.168.1.10:7575/mcp",
+      "headers": { "Authorization": "Bearer vcat_..." }
+    }
+  }
+}
+```
+
+设计记录请参阅 [docs/API_MCP_DEVELOPMENT_PLAN.md](API_MCP_DEVELOPMENT_PLAN.md)。
 
 ## Telegram 机器人
 
@@ -256,39 +275,12 @@ USSI 会话处理遵循 [3GPP TS 24.390](https://www.etsi.org/deliver/etsi_ts/12
 
 ## 更新
 
-下载本仓库新版本的通用安装包，解压后运行 `bash install.sh`；普通用户使用 `sudo bash install.sh`。使用单架构方式时，同时更新该版本的程序、`SHA256SUMS`、安装脚本和 `VERSION`，再执行上面的单架构安装命令。
+登录下载本仓库新版本的安装包，解压后执行 `bash install.sh`。
+脚本会将更新源设为 `qingchanyo/Vocat-cancels-SMS`，不保存 GitHub Token。
+私有仓库内置联网更新需要另行配置读取认证；下载完整安装包后安装不需要设备上的 Token。
 
-脚本保留现有账号和数据，并在替换程序前检查数据库兼容性。更新重要设备前应备份配置和数据。已安装相同版本会跳过；需要重新执行安装时，在相同安装命令末尾加 `--force`。
-
-安装脚本会将 `/etc/vocat/env` 中的 `VOCAT_REPO` 设置为 `qingchanyo/Vocat-cancels-SMS`，但不会保存 GitHub Token。私有仓库的内置联网更新需要另外配置认证；本教程使用下载后运行安装脚本的方式，不依赖内置更新。不要使用指向 `MengMengCode/VoCat` 的官方更新命令，以免换回原版。
-
-### 验证与服务管理
-
-脚本安装后检查版本：
-
-```bash
-vocat version
-```
-
-systemd Linux（root）：
-
-```bash
-systemctl status vocat --no-pager
-systemctl restart vocat
-journalctl -u vocat -n 100 --no-pager
-```
-
-OpenWrt/Kwrt（root）：
-
-```bash
-/etc/init.d/vocat status
-/etc/init.d/vocat restart
-logread -e vocat
-```
-
-状态或日志命令用于查看运行情况；`restart` 用于需要时重启服务，不必每次查看状态都执行。完全手动前台运行时，没有上述服务，版本请用 `/opt/vocat/bin/vocat version` 查看。
-
-短信开关只控制本地对目的地的拦截。实际发送与送达取决于模组、SIM 和运营商；已通过构建及自动化测试，尚未在你的设备上验证实际短信送达。
+安装官方原版会替换定制开关。不要将旧的 v0.3.31 定制程序直接覆盖到新版数据库；
+需要降级时应恢复匹配的升级前数据备份。
 
 ## 开发
 
@@ -328,9 +320,6 @@ go build -trimpath -ldflags "-s -w" -o vocat ./cmd/vocat
 ```
 
 ## 发布自动化
-
-此定制版使用 Actions 中的 **Installable private release** 工作流，手动运行时填写新的 `v0.3.31-plus86.N` 版本号即可构建、测试并发布安装包。下面是保留的上游工作流说明，不代表已发布本定制版 Docker 镜像。
-
 
 推送版本标签会触发两个 GitHub Actions 工作流：
 
@@ -391,10 +380,12 @@ cd web && npm run build
 
 参见 [LICENSE](../LICENSE)。
 
-<a href="https://star-history.dera.page/#MengMengCode/VoCat">
+## Star History
+
+<a href="https://www.star-history.com/?repos=mengmengcode%2Fvocat&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=MengMengCode/VoCat&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=MengMengCode/VoCat" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=MengMengCode/VoCat" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=mengmengcode/vocat&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=mengmengcode/vocat&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=mengmengcode/vocat&type=date&legend=top-left" />
  </picture>
 </a>

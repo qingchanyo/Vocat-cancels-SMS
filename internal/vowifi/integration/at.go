@@ -8,6 +8,7 @@ import (
 
 	"vocat/internal/device"
 	"vocat/internal/modem"
+	"vocat/internal/pcsc"
 	"vocat/internal/store"
 	"vocat/internal/vowifi"
 )
@@ -17,6 +18,7 @@ type ATDeviceController interface {
 	List() []device.Device
 	ExecuteAT(context.Context, string, string) (modem.Response, error)
 	ExecuteSensitiveAT(context.Context, string, string) (modem.Response, error)
+	ExecuteAPDU(context.Context, string, modem.APDUCommand, int, []byte) ([]byte, error)
 }
 
 // ATMapper lets runtime IDs remain stable configuration IDs even when Linux
@@ -73,6 +75,20 @@ func (mapper ATMapper) ExecuteSensitiveAT(
 		return modem.Response{}, err
 	}
 	return mapper.Devices.ExecuteSensitiveAT(ctx, physicalID, command)
+}
+
+func (mapper ATMapper) ExecuteAPDU(
+	ctx context.Context,
+	configuredID string,
+	command modem.APDUCommand,
+	channel int,
+	apdu []byte,
+) ([]byte, error) {
+	physicalID, err := mapper.resolve(ctx, configuredID)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.Devices.ExecuteAPDU(ctx, physicalID, command, channel, apdu)
 }
 
 // ReadSMSCenter reads the SIM-provisioned service-centre address through the
@@ -134,42 +150,93 @@ func (mapper ATMapper) ReadSIMMetadata(ctx context.Context, configuredID string)
 	}, nil
 }
 
-func (mapper ATMapper) resolve(
+// DeviceLister is the read side ResolvePhysicalID needs.
+type DeviceLister interface {
+	List() []device.Device
+}
+
+// ResolvePhysicalID maps a configured device ID to the live physical device
+// ID using the same scored matching as the AT paths. Transports beyond the
+// HTTP API (for example the MCP tool surface) resolve device addresses
+// through this so every consumer picks the same modem.
+func ResolvePhysicalID(
 	ctx context.Context,
+	database *store.Store,
+	devices DeviceLister,
 	configuredID string,
 ) (string, error) {
-	if mapper.Store == nil || mapper.Devices == nil {
-		return "", errors.New("vowifi AT mapper is not configured")
+	if database == nil || devices == nil {
+		return "", errors.New("physical device resolver is not configured")
 	}
-	config, err := mapper.Store.Device(ctx, configuredID)
+	config, err := database.Device(ctx, configuredID)
 	if err != nil {
 		return "", err
 	}
+	entry, err := MatchPhysicalDevice(config, devices.List())
+	if err != nil {
+		return "", err
+	}
+	return entry.ID, nil
+}
+
+// MatchPhysicalDevice scores physical identity evidence without changing the
+// saved configuration.
+func MatchPhysicalDevice(config store.Device, entries []device.Device) (device.Device, error) {
 	// Score every physical candidate before choosing one. Returning the first
 	// partial match made two EC20s on the same hub vulnerable to iteration order:
 	// a stale USB path on one configured row could win before the other
 	// candidate's AT port, QMI node, or live IMEI was considered. The result was
 	// two logical devices issuing APDUs to the same SIM.
-	bestID := ""
+	var best device.Device
 	bestScore := 0
-	for _, entry := range mapper.Devices.List() {
+	ambiguous := false
+	readerConfig := config.DeviceBackend == pcsc.HardwareKind ||
+		store.NormalizeDeviceType(config.DeviceType) == store.DeviceTypeUSBSIMReader
+	for _, entry := range entries {
 		if !entry.Discovered {
 			continue
 		}
-		score := physicalMatchScore(configuredID, config, entry)
+		score := physicalMatchScore(config.ID, config, entry)
 		if score > bestScore {
-			bestID = entry.ID
+			best = entry
 			bestScore = score
+			ambiguous = false
+		} else if readerConfig && score > 0 && score == bestScore {
+			ambiguous = true
 		}
 	}
-	if bestID != "" {
-		return bestID, nil
+	if ambiguous {
+		return device.Device{}, fmt.Errorf("%w: physical reader match is ambiguous", device.ErrNotFound)
 	}
-	return "", device.ErrNotFound
+	if bestScore > 0 {
+		return best, nil
+	}
+	return device.Device{}, device.ErrNotFound
+}
+
+func (mapper ATMapper) resolve(
+	ctx context.Context,
+	configuredID string,
+) (string, error) {
+	return ResolvePhysicalID(ctx, mapper.Store, mapper.Devices, configuredID)
 }
 
 func physicalMatchScore(configuredID string, config store.Device, entry device.Device) int {
 	candidate := entry.Candidate
+	if config.DeviceBackend == pcsc.HardwareKind ||
+		store.NormalizeDeviceType(config.DeviceType) == store.DeviceTypeUSBSIMReader {
+		if candidate.HardwareKind != pcsc.HardwareKind {
+			return 0
+		}
+		selector := pcsc.Selector{USBPath: config.USBPath, ReaderName: config.ControlDevice}
+		if strings.TrimSpace(selector.USBPath) == "" && strings.TrimSpace(selector.ReaderName) == "" && entry.ID == configuredID {
+			return 25
+		}
+		return pcsc.ReaderMatchScore(pcsc.Reader{
+			Name: candidate.ReaderName, USBPath: candidate.USBPath,
+			DiscoveryIssue: candidate.DiscoveryIssue,
+		}, selector)
+	}
 	score := 0
 	// A live modem identity is the strongest evidence and must override stale
 	// Linux node names or a USB topology saved before devices were rearranged.

@@ -25,7 +25,7 @@ export function SMSDestinationCard({ enabled, loading, saving, onToggle }: {
           ariaLabel={t("允许向 +86 发送短信")} onChange={onToggle} />
       </div>
       <p className="relative z-10 text-xs leading-5 text-gray-500 dark:text-gray-400">
-        {t("默认关闭。开启后允许通过 WiFi Calling 或蜂窝网络向 +86 号码提交短信；关闭后恢复拦截。适用于网页、Telegram 和自动任务，实际送达取决于运营商。")}
+        {t("默认关闭。开启后允许通过 WiFi Calling 或蜂窝网络向 +86 号码提交短信；关闭后恢复拦截。适用于网页、Telegram、MCP 和自动任务，实际送达取决于运营商。")}
       </p>
     </div>
   );
