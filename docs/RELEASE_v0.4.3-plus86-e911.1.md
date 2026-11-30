@@ -25,7 +25,7 @@ vocat version
 已有账号、配置和短信继续使用。到「设置 → 允许向 +86 发送短信」开启开关。
 E911 在对应设备详情里的「E911地址设置」操作。
 
-[完整安装说明](https://github.com/qingchanyo/Vocat-cancels-SMS/blob/main/docs/INSTALL_PLUS86.md)
+[完整安装说明](https://github.com/qingchanyo/Vocat-cancels-SMS/blob/v0.4.3-plus86-e911.1/docs/INSTALL_PLUS86.md)
 
 ## 验证范围
 

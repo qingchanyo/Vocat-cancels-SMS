@@ -1,0 +1,17 @@
+name: Pin published release installation guide
+on:
+  push:
+    branches: ['docs/release-notes-v0.4.3-plus86-e911.1']
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.repository == 'qingchanyo/Vocat-cancels-SMS'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Link published release to its matching installation guide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit v0.4.3-plus86-e911.1 --notes-file docs/RELEASE_v0.4.3-plus86-e911.1.md
